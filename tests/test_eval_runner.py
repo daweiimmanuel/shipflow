@@ -55,6 +55,12 @@ async def test_errors_excluded_but_counted(fake, tmp_path):
     assert summary.cost_usd == pytest.approx(0.35)
 
 
+async def test_report_says_why_runs_failed(fake, tmp_path):
+    fake["broken"] = {"ID01", "ID02", "ID03", "ID04"}
+    output = report.text(report.summarize(await evaluate(tmp_path)))
+    assert "4 times: overloaded" in output and "No case was scored" in output
+
+
 async def test_resume_runs_only_what_is_missing(fake, tmp_path):
     fake["broken"] = {"ID03"}
     await evaluate(tmp_path)

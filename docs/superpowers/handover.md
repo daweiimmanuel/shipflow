@@ -6,9 +6,9 @@ Untuk sesi yang melanjutkan proyek ini. Hapus berkas ini di Tugas 12, sebelum re
 - Pengguna berbahasa Indonesia dan ingin bahasa yang sederhana. Tenggat lamaran 3 Januari 2027.
 - Tugas 1 sampai 7 selesai, kecuali uji langsung pertama di Tugas 7. Program evaluasi Tugas 8 selesai, biayanya belum diukur. Layar Review (Tugas 10) selesai, kecuali tes browser untuk `shipflow demo` yang menunggu Tugas 9.
 - Model: `claude-sonnet-5-6` untuk semua agen dan semua versi prompt, dipilih pengguna.
-- Langkah berikutnya: `uv run shipflow eval --prompt v2 --limit 1 --max-cost 3`. Laporkan biayanya, lalu BERHENTI. Evaluasi penuh hanya jalan setelah pengguna menyetujui biayanya.
+- Langkah berikutnya: pengguna menekan "Run workflow" pada workflow Evaluate (3 kasus, maksimal $3). Ambil hasilnya dengan `git pull`, laporkan biayanya, lalu BERHENTI. Evaluasi penuh hanya jalan setelah pengguna menyetujui biayanya.
 - Soal ujian sudah disetujui pengguna dan dibekukan (`evals/cases/FROZEN.sha256`).
-- Hanya data sintetis. API key hanya dari `ANTHROPIC_API_KEY`: jangan ditampilkan, ditulis ke berkas, atau diminta lewat chat.
+- Hanya data sintetis. API key hanya dari `ANTHROPIC_API_KEY`, lewat secret GitHub Actions, bukan sesi cloud: jangan ditampilkan, ditulis ke berkas, atau diminta lewat chat.
 - Angka evaluasi dan rekaman harus dari run asli. Jangan membuat PR atau membuat repo publik tanpa diminta.
 - Tes: jalankan tiap `tests/test_*.py` dalam proses terpisah secara paralel, supaya selesai dalam beberapa detik.
 
@@ -72,3 +72,5 @@ Task 10: Ruling: "Compare options" table added to freight, so the approver sees 
 Task 10 remaining: tests/e2e/test_review_browser.py runs `shipflow demo`, which Task 9 creates; write it then. Nav has only Review until Task 11 adds Orders and Evals.
 User chose option B for the key (env variable in environment "shipflow", new session), then asked to continue with the screen here.
 Model: user chose claude-sonnet-5-6 for all agents and all prompt versions ("Pakai Sonnet saja"). It is the default now, no SHIPFLOW_MODEL needed. Do not measure or evaluate with another model.
+Live runs: Anthropic-hosted cloud sessions withhold ANTHROPIC_API_KEY from commands and may block Console keys (code.claude.com/docs/en/cloud-environments). Do not work around it. User chose GitHub Actions: `.github/workflows/eval.yml`, started by the user only ("Run workflow"), secret ANTHROPIC_API_KEY in the repository. Results come back as a commit under evals/results; `git pull` to read them. Rehearsed with a local fake API only, not yet run on GitHub.
+Ruling: checkout pinned by commit SHA, uv installed from PyPI by version, key only in the evaluation step — cost if wrong: none, stricter.

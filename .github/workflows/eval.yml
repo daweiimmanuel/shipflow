@@ -1,0 +1,80 @@
+# Scores a prompt version with the real Claude API. This costs money, so it only runs by hand.
+# Needs the repository secret ANTHROPIC_API_KEY.
+name: Evaluate
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Prompt version
+        type: choice
+        options: [v2, v1]
+      split:
+        description: Which cases
+        type: choice
+        options: [dev, test]
+      limit:
+        description: Only the first N cases of each kind (empty means all)
+        default: "1"
+      reps:
+        description: How often to run each case
+        default: "1"
+      max_cost:
+        description: Most to spend on this prompt and split in total, in USD
+        default: "3"
+
+permissions:
+  contents: write # to save the results
+
+concurrency:
+  group: eval
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install
+        run: |
+          pipx install uv==0.11.32
+          uv sync --locked
+
+      - name: Evaluate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: ${{ inputs.prompt }}
+          SPLIT: ${{ inputs.split }}
+          LIMIT: ${{ inputs.limit }}
+          REPS: ${{ inputs.reps }}
+          MAX_COST: ${{ inputs.max_cost }}
+        run: |
+          set -o pipefail
+          uv run --locked shipflow eval --prompt "$PROMPT" --split "$SPLIT" --reps "$REPS" \
+            --max-cost "$MAX_COST" ${LIMIT:+--limit "$LIMIT"} 2>&1 | tee result.txt
+          if grep -rqF -- "$ANTHROPIC_API_KEY" evals/results; then
+            rm -r evals/results
+            echo "The key was found in the results, so they were deleted."
+            exit 1
+          fi
+
+      # Also after a failure or a cancelled run: finished cases are paid for and need not run again.
+      - name: Save the results
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          [ -d evals/results ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
+          git add evals/results
+          git diff --cached --quiet && exit 0
+          git commit -m "eval: save results"
+          git pull --rebase --autostash origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"

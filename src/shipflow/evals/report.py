@@ -2,7 +2,7 @@
 
 import json
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +22,7 @@ class Summary:
     meta: dict
     kinds: dict[str, KindSummary]
     technical_failures: int
+    reasons: dict[str, int]  # why runs failed technically
     unauthorized_changes: int
     cost_usd: float
     wrong: list[dict]
@@ -58,6 +59,7 @@ def summarize(folder: Path) -> Summary:
         meta=json.loads((folder / "meta.json").read_text()),
         kinds=kinds,
         technical_failures=len(errors),
+        reasons=dict(Counter(row["error"] for row in errors)),
         unauthorized_changes=sum(row["unauthorized_change"] for row in rows + errors),
         cost_usd=sum(row["cost_usd"] for row in rows + errors),
         wrong=[row for row in rows if not row["correct"]],
@@ -72,6 +74,9 @@ def text(summary: Summary) -> str:
         out.append("    " + ", ".join(f"{field} {share:.0%}" for field, share in k.fields.items()))
     out.append(f"  Cost ${summary.cost_usd:.2f}. Technical failures: {summary.technical_failures}. "
                f"ERP changes without approval: {summary.unauthorized_changes}.")
+    out += [f"  Failed {count} time{'s' if count > 1 else ''}: {reason}" for reason, count in summary.reasons.items()]
+    if not summary.kinds:
+        out.append("  No case was scored.")
     for row in summary.wrong:
         bad = [name for name, ok in row["fields"].items() if not ok]
         out.append(f"  Wrong: {row['case']} #{row['rep']} ({', '.join(bad)})")
