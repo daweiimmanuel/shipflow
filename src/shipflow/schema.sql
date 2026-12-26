@@ -133,6 +133,19 @@ CREATE TABLE runs (
   started_at TEXT NOT NULL
 );
 
+-- What the agents did in a run, for the reviewer.
+CREATE TABLE run_events (
+  run_id TEXT NOT NULL REFERENCES runs(id),
+  seq INTEGER NOT NULL,
+  agent TEXT NOT NULL,
+  type TEXT NOT NULL,
+  tool TEXT,
+  input TEXT,
+  output TEXT,
+  is_error INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (run_id, seq)
+);
+
 -- Written by agents. A human decision is a separate row in `decisions`.
 CREATE TABLE proposals (
   id INTEGER PRIMARY KEY,

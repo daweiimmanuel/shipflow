@@ -42,6 +42,17 @@ def run(args) -> None:
         sys.exit(result.error)
 
 
+def serve(args) -> None:
+    import uvicorn
+
+    from shipflow.web.app import create_app
+
+    if not args.db.exists():
+        sys.exit(f"{args.db} does not exist. Create it with `shipflow reset`.")
+    print(f"ShipFlow is at http://127.0.0.1:{args.port}  (Ctrl+C to stop)")
+    uvicorn.run(create_app(args.db), host="127.0.0.1", port=args.port, log_level="warning")
+
+
 def evaluate(args) -> None:
     from shipflow import agents
     from shipflow.evals import cases, report, runner
@@ -63,6 +74,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     commands = parser.add_subparsers(required=True, metavar="command")
     commands.add_parser("reset", help="recreate the ERP from synthetic data").set_defaults(func=reset)
+    web = commands.add_parser("serve", help="open the review screen on this computer")
+    web.add_argument("--port", type=int, default=8000)
+    web.set_defaults(func=serve)
     live = commands.add_parser("run", help="run the agents live on one item (needs ANTHROPIC_API_KEY)")
     subject = live.add_mutually_exclusive_group(required=True)
     subject.add_argument("--email", metavar="ID")

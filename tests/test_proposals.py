@@ -125,3 +125,15 @@ def test_freight_for_a_change_uses_the_changed_order(agent_conn):
 def test_unknown_proposal(agent_conn):
     with pytest.raises(p.ProposalError, match="99"):
         p.get(agent_conn, 99)
+
+
+@pytest.mark.parametrize("text, quote, found", [
+    ("Send \u201c2 pallets\u201d\n> of  letter", '"2 PALLETS" of letter', "\u201c2 pallets\u201d\n> of  letter"),
+    ("  a  b  ", "b", "b"),
+    ("Stra\u00dfe 5", "STRASSE 5", "Stra\u00dfe 5"),
+    ("nothing here", "pallets", None),
+    ("text", "  ", None),
+])
+def test_locate_returns_the_original_text(text, quote, found):
+    span = p.locate(text, quote)
+    assert (span and text[slice(*span)]) == found

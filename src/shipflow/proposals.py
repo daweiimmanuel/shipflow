@@ -549,8 +549,33 @@ _QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": 
 
 def normalize(text: str) -> str:
     """Make a quote comparable with an email that wraps lines or uses reply markers."""
-    text = re.sub(r"^[ \t]*(>[ \t]*)+", "", text.translate(_QUOTES), flags=re.MULTILINE)
-    return " ".join(text.split()).casefold()
+    return _normalized(text)[0]
+
+
+def locate(text: str, quote: str) -> tuple[int, int] | None:
+    """Where the quote is in the original text, as start and end."""
+    haystack, positions = _normalized(text)
+    needle = normalize(quote)
+    start = haystack.find(needle) if needle else -1
+    return None if start < 0 else (positions[start], positions[start + len(needle) - 1] + 1)
+
+
+def _normalized(text: str) -> tuple[str, list[int]]:
+    """The comparable text, and for each of its characters the position in the original."""
+    text = text.translate(_QUOTES)
+    markers = {i for m in re.finditer(r"^[ \t]*(>[ \t]*)+", text, re.MULTILINE) for i in range(*m.span())}
+    out, positions = [], []
+    for i, char in enumerate(text):
+        if i in markers:
+            continue
+        if char.isspace():
+            char = " " if out and out[-1] != " " else ""
+        for c in char.casefold():
+            out.append(c)
+            positions.append(i)
+    if out and out[-1] == " ":
+        out.pop(), positions.pop()
+    return "".join(out), positions
 
 
 def _email_text(email: sqlite3.Row) -> str:

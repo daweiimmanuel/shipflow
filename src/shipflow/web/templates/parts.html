@@ -1,0 +1,285 @@
+{% macro queue_list(items) %}
+<ul>
+  {% for item in items %}
+  <li><a href="{{ item.href }}"{% if item.href == here %} aria-current="true"{% endif %}>
+    <strong>{{ item.customer }}</strong>
+    <span>{{ item.kind }}</span>
+    <span class="state">{{ item.status }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{# --- source --- #}
+
+{% macro marked(segments) %}
+{%- for s in segments -%}
+{%- if s.numbers -%}<mark id="{{ s.anchor }}" data-ev="{{ s.numbers|join(' ') }}">{{ s.text }}</mark>{%- else -%}{{ s.text }}{%- endif -%}
+{%- endfor -%}
+{% endmacro %}
+
+{% macro email(source) %}
+<section class="email">
+  <h2>Email</h2>
+  <dl class="meta">
+    <dt>From</dt><dd>{{ source.email.sender }}</dd>
+    <dt>Received</dt><dd>{{ source.email.received|day }}</dd>
+    <dt>Subject</dt><dd class="subject">{{ marked(source.subject) }}</dd>
+  </dl>
+  <div class="body">{{ marked(source.body) }}</div>
+</section>
+{% endmacro %}
+
+{% macro exception(e) %}
+<section>
+  <h2>{{ "Production report" if e.kind == "shortage" else "Later arrival" }}</h2>
+  <dl class="facts">
+    <dt>Order</dt><dd class="code">{{ e.order.id }}</dd>
+    <dt>PO</dt><dd class="code">{{ e.order.po_number }}</dd>
+    <dt>Needed by</dt><dd>{{ e.order.needed_by|day }}</dd>
+    {% if e.kind == "shortage" %}
+    <dt>Reported</dt><dd>{{ e.reported_on|day }}</dd>
+    <dt>Rest ready</dt><dd>{{ e.rest_ready_on|day }}</dd>
+    {% else %}
+    <dt>Planned arrival</dt><dd>{{ e.old_eta|day }}</dd>
+    <dt>New arrival</dt><dd><strong>{{ e.new_eta|day }}</strong></dd>
+    <dt>Cause</dt><dd>{{ e.causes|join(" ") }}</dd>
+    {% endif %}
+  </dl>
+  {% if e.kind == "shortage" %}
+  <table>
+    <thead><tr><th scope="col">Product</th><th scope="col" class="n">Ordered</th><th scope="col" class="n">Ready</th><th scope="col" class="n">Later</th></tr></thead>
+    <tbody>
+      {% for line in e.lines %}
+      <tr><th scope="row">{{ product(line) }}</th><td class="n">{{ line.cartons }}</td><td class="n">{{ line.ready }}</td><td class="n">{{ line.cartons - line.ready }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">In cartons.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro steps(run) %}
+<details class="steps">
+  <summary>Agent steps ({{ run.steps|length }})</summary>
+  <p class="muted">{{ run.model }}{% if run.cost_usd is not none %}, ${{ "%.3f"|format(run.cost_usd) }}{% endif %}</p>
+  <ol>
+    {% for step in run.steps %}
+    <li{% if step.is_error %} class="refused"{% endif %}>
+      <span class="who">{{ step.agent }}</span>
+      {% if step.type == "text" %}
+      <span>{{ step.output }}</span>
+      {% elif step.type == "tool_call" %}
+      <code>{{ step.tool }}</code>
+      <pre>{{ step.input|tojson(indent=2) }}</pre>
+      {% else %}
+      <details><summary>{{ "Refused:" if step.is_error else "Result of" }} <code>{{ step.tool }}</code></summary><pre>{{ step.output }}</pre></details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</details>
+{% endmacro %}
+
+{# --- proposal --- #}
+
+{% macro product(line) %}<span class="code">{{ line.sku }}</span> <span class="name">{{ line.name }}, {{ line.size }}</span>{% endmacro %}
+
+{% macro quote(quotes, field) %}
+{% set q = quotes.get(field) %}
+{% if q and q.anchor %}<a class="quote" href="#{{ q.anchor }}" data-ev="{{ q.number }}">“{{ q.quote }}”</a>
+{% elif q %}<span class="quote">“{{ q.quote }}”</span>
+{% endif %}
+{% endmacro %}
+
+{% macro heading(title, decision) %}
+<div class="heading"><h2>{{ title }}</h2><span class="chip {{ decision.status }}">{{ decision.label }}</span></div>
+{% endmacro %}
+
+{% macro actions(decision, approve, blocked=None) %}
+{% if decision.status == "pending" %}
+{% set id = decision.id %}
+{% set missing = no_reason == id %}
+<div class="actions">
+  {% if blocked %}
+  <button type="button" disabled aria-describedby="blocked-{{ id }}">{{ approve }}</button>
+  <p id="blocked-{{ id }}">{{ blocked }}</p>
+  {% else %}
+  <form method="post" action="/review/{{ id }}/approve"><button class="primary">{{ approve }}</button></form>
+  {% endif %}
+  <details class="reject"{% if missing %} open{% endif %}>
+    <summary>Reject…</summary>
+    <form method="post" action="/review/{{ id }}/reject">
+      <label for="reason-{{ id }}">Why is this wrong?</label>
+      {% if missing %}<p class="error" id="error-{{ id }}" role="alert">Give a reason, so the next run can be better.</p>{% endif %}
+      <textarea id="reason-{{ id }}" name="reason" rows="2" required
+        {% if missing %} aria-describedby="error-{{ id }}" aria-invalid="true" autofocus{% endif %}></textarea>
+      <button class="danger">Reject proposal</button>
+    </form>
+  </details>
+</div>
+{% elif decision.reason and decision.status in ("rejected", "cancelled") %}
+<p class="outcome">{{ decision.label }}. {{ decision.reason }}</p>
+{% endif %}
+{% endmacro %}
+
+{% macro warnings(items) %}
+{% if items %}
+<div class="notice attention"><h3>Check this</h3><ul>{% for w in items %}<li>{{ w }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endmacro %}
+
+{% macro order_section() %}
+<section>
+  {{ heading("New order" if root.kind == "new_order" else "Change to order " ~ order.id, root) }}
+  {{ warnings(payload.warnings) }}
+  <dl class="facts">
+    <dt>Customer</dt><dd>{{ source.customer.name }} <span class="code muted">{{ source.customer.id }}</span></dd>
+    {% if root.kind == "new_order" %}
+    <dt>PO</dt><dd><span class="code">{{ payload.po_number }}</span> {{ quote(quotes, "po_number") }}</dd>
+    <dt>Needed by</dt><dd>{{ order.needed_by|day }} {{ quote(quotes, "needed_by") }}</dd>
+    {% else %}
+    <dt>PO</dt><dd><span class="code">{{ order.po_number }}</span> {{ quote(quotes, "order_id") }}</dd>
+    <dt>Needed by</dt>
+    <dd>{% if order.needed_by != order.old_date %}<s>{{ order.old_date|day }}</s> <strong>{{ order.needed_by|day }}</strong>{% else %}{{ order.needed_by|day }} <span class="muted">(no change)</span>{% endif %} {{ quote(quotes, "needed_by") }}</dd>
+    {% endif %}
+  </dl>
+  <table>
+    <thead><tr><th scope="col">Product</th>
+      {% if root.kind == "new_order" %}
+      <th scope="col">Asked for</th><th scope="col" class="n">Cartons</th><th scope="col" class="n">Amount</th>
+      {% else %}
+      <th scope="col">Asked for</th><th scope="col" class="n">Now</th><th scope="col" class="n">After</th>
+      {% endif %}
+    </tr></thead>
+    <tbody>
+      {% for line in order.lines %}
+      <tr>
+        <th scope="row">{{ product(line) }}</th>
+        <td>{{ quote(quotes, "line:" ~ line.sku) }}</td>
+        {% if root.kind == "new_order" %}
+        <td class="n"><strong>{{ line.cartons }}</strong></td><td class="n">{{ (line.cartons * line.price_cents)|usd }}</td>
+        {% else %}
+        <td class="n">{{ line.before }}</td>
+        <td class="n">{% if line.before != line.cartons %}<strong>{{ line.cartons }}</strong>{% else %}{{ line.cartons }}{% endif %}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if root.kind == "new_order" %}
+    <tfoot><tr><th scope="row" colspan="3">Total at list price</th><td class="n">{{ order.total_cents|usd }}</td></tr></tfoot>
+    {% endif %}
+  </table>
+  {{ actions(root, "Create order" if root.kind == "new_order" else "Change order") }}
+</section>
+{% endmacro %}
+
+{% macro needs_list(needs, quotes) %}
+<dt>Requirements</dt>
+<dd>{% if needs %}<ul class="needs">{% for need in needs %}<li>{{ need.label }} {{ quote(quotes, need.field) }}</li>{% endfor %}</ul>{% else %}None found in the email or notes{% endif %}</dd>
+{% endmacro %}
+
+{% macro delivery(d, needed_by) %}
+{% set c = d.choice %}
+<dt>Carrier</dt><dd>{{ d.carrier }}, {{ d.mode }}{% if c.trucks > 1 %}, {{ c.trucks }} trucks{% endif %}</dd>
+<dt>Cost</dt>
+<dd><strong class="num">{{ c.cost_cents|usd }}</strong>
+  {% if c.rate_type == "spot" %}
+  <span class="chip attention">Spot rate</span>
+  {% if c.firm_cents is not none %}<br>{% set gap = c.cost_cents - c.firm_cents %}
+  {{ gap|abs|usd }} {{ "more" if gap >= 0 else "less" }} than the firm price of {{ c.firm_cents|usd }}{% endif %}
+  {% endif %}
+</dd>
+<dt>Ships</dt><dd>{{ c.ship_date|day }}</dd>
+<dt>Arrives</dt>
+<dd>{{ c.eta|day }} <span class="chip {{ "approved" if c.on_time else "bad" }}">{{ "On time" if c.on_time else "Late" }}</span>
+  {% if not c.on_time %}<br>Needed by {{ needed_by|day }}{% endif %}</dd>
+{% endmacro %}
+
+{% macro freight_section() %}
+<section id="freight" tabindex="-1">
+  {% if freight %}
+  {{ heading("Freight", freight.decision) }}
+  <dl class="facts">
+    {{ delivery(freight, freight.needed_by) }}
+    {{ needs_list(freight.needs, freight.quotes) }}
+    <dt>Why this one</dt><dd>{{ freight.choice.reason }}</dd>
+  </dl>
+  {% if freight.options|length > 1 %}
+  <details class="options">
+    <summary>Compare {{ freight.options|length }} options</summary>
+    <table>
+      <thead><tr><th scope="col">Carrier</th><th scope="col">Arrives</th><th scope="col" class="n">Cost</th></tr></thead>
+      <tbody>
+        {% for o in freight.options %}
+        <tr{% if o.rate_id == freight.choice.rate_id %} class="chosen"{% endif %}>
+          <th scope="row">{{ o.carrier }}, {{ o.mode }}{% if o.rate_type == "spot" %}, spot{% endif %}{% if o.rate_id == freight.choice.rate_id %} (chosen){% endif %}</th>
+          <td>{{ o.eta|day }}{% if not o.on_time %}, late{% endif %}</td>
+          <td class="n">{{ o.cost_cents|usd }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+  {{ actions(freight.decision, "Add freight", "Approve the order first." if root.status == "pending") }}
+  {% else %}
+  <div class="heading"><h2>Freight</h2></div>
+  <p class="muted">The agents proposed no freight for this order.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro message(m) %}
+<div class="message">
+  <h3>Message to the customer</h3>
+  <p class="subject">{{ m.subject }}</p>
+  <p class="body">{{ m.body }}</p>
+</div>
+<p class="muted">After approval the message waits in the outbox. ShipFlow does not send it.</p>
+{% endmacro %}
+
+{% macro plan_section() %}
+<section>
+  {{ heading("Send in two deliveries" if payload.plan == "split" else "Wait and send together", root) }}
+  <dl class="facts">
+    {{ needs_list(needs, quotes) }}
+    <dt>Why this plan</dt><dd>{{ payload.reason }}</dd>
+  </dl>
+  {% for d in deliveries %}
+  <div class="delivery">
+    <h3>Delivery {{ loop.index }} of {{ deliveries|length }}</h3>
+    <ul class="cargo">{% for line in d.lines %}<li><strong class="num">{{ line.cartons }}</strong> cartons {{ product(line) }}</li>{% endfor %}</ul>
+    <dl class="facts">{{ delivery(d, source.exception.order.needed_by) }}</dl>
+  </div>
+  {% endfor %}
+  {% if payload.message %}{{ message(payload.message) }}{% endif %}
+  {{ actions(root, "Approve plan and message" if payload.message else "Approve plan") }}
+</section>
+{% endmacro %}
+
+{% macro delay_section() %}
+<section>
+  {{ heading("Tell the customer", root) }}
+  <dl class="facts">
+    <dt>Arrives</dt>
+    <dd><s>{{ payload.old_eta|day }}</s> <strong>{{ payload.new_eta|day }}</strong>
+      <span class="chip {{ "approved" if payload.on_time else "bad" }}">{{ "Still on time" if payload.on_time else "Late" }}</span></dd>
+  </dl>
+  {{ message(payload.message) }}
+  {{ actions(root, "Approve date and message") }}
+</section>
+{% endmacro %}
+
+{% macro email_section() %}
+<section>
+  {{ heading(kind, root) }}
+  <dl class="facts"><dt>Why</dt><dd>{{ payload.reason }}</dd></dl>
+  {% if root.kind == "needs_info" %}
+  <div class="message"><h3>Suggested reply</h3><p class="body">{{ payload.question }}</p></div>
+  <p class="muted">ShipFlow does not send this. Copy it into your own reply.</p>
+  {% endif %}
+  {{ actions(root, "Mark email as handled") }}
+</section>
+{% endmacro %}

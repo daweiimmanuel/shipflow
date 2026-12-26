@@ -87,6 +87,8 @@ async def test_run_records_events_proposals_and_cost(erp, erp_path, monkeypatch)
         ("orchestrator", "tool_call", "Agent"), ("intake", "tool_call", "get_email"), ("intake", "tool_result", "get_email"),
     ]
     assert events[2].output == "hello"
+    stored = erp.execute("SELECT seq, agent, tool, output FROM run_events WHERE run_id = ? ORDER BY seq", (run.run_id,))
+    assert [tuple(r) for r in stored][2] == (3, "intake", "get_email", "hello")
     row = erp.execute("SELECT * FROM runs").fetchone()
     assert (row["status"], row["mode"], row["email_id"], row["prompt_version"]) == ("completed", "live", "E1", "v2")
 

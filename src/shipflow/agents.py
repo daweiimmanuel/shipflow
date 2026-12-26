@@ -4,7 +4,9 @@ The orchestrator can only delegate. Each agent gets its own MCP tools and nothin
 no shell, no files, no web, and no tool that changes an order.
 """
 
+import json
 import os
+import sqlite3
 import sys
 import uuid
 from collections.abc import Callable
@@ -136,6 +138,16 @@ async def run_exception(db_path: Path, exception_id: int, prompt_version: str, *
                       exception_id=exception_id)
 
 
+def store_event(conn: sqlite3.Connection, run_id: str, event: Event) -> None:
+    with conn:
+        conn.execute(
+            """INSERT INTO run_events (run_id, seq, agent, type, tool, input, output, is_error)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (run_id, event.seq, event.agent, event.type, event.tool,
+             None if event.input is None else json.dumps(event.input), event.output, event.is_error),
+        )
+
+
 async def _run(db_path, prompt, prompt_version, model, on_event, email_id=None, exception_id=None) -> RunResult:
     require_key()
     run_id = uuid.uuid4().hex[:12]
@@ -148,7 +160,13 @@ async def _run(db_path, prompt, prompt_version, model, on_event, email_id=None, 
                    VALUES (?, ?, ?, 'live', ?, ?, 'running', ?)""",
                 (run_id, email_id, exception_id, prompt_version, model, datetime.now(UTC).isoformat(timespec="seconds")),
             )
-        stream = _Stream(on_event or (lambda event: None))
+
+        def keep(event: Event) -> None:
+            store_event(conn, run_id, event)
+            if on_event:
+                on_event(event)
+
+        stream = _Stream(keep)
         try:
             async for message in query(prompt=prompt, options=options):
                 stream.read(message)

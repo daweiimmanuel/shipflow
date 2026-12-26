@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "parts.html" as ui with context %}
+
+{% block title %}{{ kind ~ ", " ~ customer if customer else "Review" }}{% endblock %}
+
+{% block run_label %}
+{% if run %}
+{{ "Replay, recorded" if run.mode == "replay" else "Live run," }} {{ run.started_at|day }} · prompt {{ run.prompt_version }}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <nav class="queue" id="queue" aria-label="Queue">
+    <h2><span class="num">{{ queue.open|length }}</span> to review</h2>
+    {{ ui.queue_list(queue.open) }}
+    {% if queue.failed %}
+    <h2>Run again</h2>
+    {{ ui.queue_list(queue.failed) }}
+    {% endif %}
+    {% if queue.done %}
+    <h2>Decided</h2>
+    {{ ui.queue_list(queue.done) }}
+    {% endif %}
+  </nav>
+
+  <main id="main" tabindex="-1">
+  {% if problem %}
+    <div class="empty">
+      <h1>{{ problem }}</h1>
+      <p>It may belong to an earlier database. Choose an item from the queue.</p>
+    </div>
+  {% elif not customer %}
+    <div class="empty">
+      <h1>Nothing to review</h1>
+      {% if queue.done %}
+      <p>Every proposal has a decision. Open one from the queue to see what it changed.</p>
+      {% else %}
+      <p>When the agents propose something, it appears here. Start them on an email:</p>
+      <pre><code>shipflow run --email &lt;id&gt;</code></pre>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="title">
+      <h1>{{ customer }}</h1>
+      <p>{{ kind }}</p>
+      <a class="to-queue" href="#queue">Queue ({{ queue.open|length }})</a>
+    </div>
+    <div class="desk">
+      <div class="source">
+        {% if source.email %}{{ ui.email(source) }}{% endif %}
+        {% if source.exception %}{{ ui.exception(source.exception) }}{% endif %}
+        {% if source.customer %}
+        <section>
+          <h2>Delivery notes on file</h2>
+          <p class="notes">{% if source.customer.delivery_notes %}{{ ui.marked(source.notes) }}{% else %}<span class="muted">None.</span>{% endif %}</p>
+        </section>
+        {% endif %}
+        {% if run and run.steps %}{{ ui.steps(run) }}{% endif %}
+      </div>
+
+      <div class="decide">
+        {% if result %}
+        <div class="notice {{ result.tone }}" id="result" role="status" tabindex="-1">
+          <h2>{{ result.title }}</h2>
+          {% if result.details %}<ul>{% for line in result.details %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+          {% if result.text %}<p>{{ result.text }}</p>{% endif %}
+          {% if queue.open and here not in queue.open|map(attribute="href") %}
+          <p><a href="{{ queue.open[0].href }}">Next: {{ queue.open[0].customer }}, {{ queue.open[0].kind|lower }}</a></p>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if refusal %}
+        <div class="notice bad" role="alert"><h2>Not approved</h2><p>{{ refusal.message }}</p></div>
+        {% endif %}
+        {% if run and run.status == "failed" %}
+        <div class="notice bad">
+          <h2>The run failed</h2>
+          <p>{{ run.error }}</p>
+          <p>{{ "Check whether anything is missing before you approve." if root else "Nothing was proposed. Run the agents again on this item." }}</p>
+        </div>
+        {% elif not root %}
+        <div class="notice neutral"><h2>The agents are still working</h2><p>Reload this page in a moment.</p></div>
+        {% endif %}
+        {% if root %}
+          {% if order %}{{ ui.order_section() }}{{ ui.freight_section() }}
+          {% elif root.kind == "fulfilment" %}{{ ui.plan_section() }}
+          {% elif root.kind == "delay_notice" %}{{ ui.delay_section() }}
+          {% else %}{{ ui.email_section() }}
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+  </main>
+</div>
+{% endblock %}

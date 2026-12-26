@@ -4,7 +4,7 @@ Untuk sesi yang melanjutkan proyek ini. Hapus berkas ini di Tugas 12, sebelum re
 
 - Rancangan: `docs/superpowers/specs/2026-12-26-shipflow-design.md`. Rencana: `docs/superpowers/plans/2026-12-26-shipflow.md`, dikerjakan langsung di sesi (superpowers:executing-plans).
 - Pengguna berbahasa Indonesia dan ingin bahasa yang sederhana. Tenggat lamaran 3 Januari 2027.
-- Tugas 1 sampai 7 selesai, kecuali uji langsung pertama di Tugas 7. Program evaluasi Tugas 8 selesai, biayanya belum diukur.
+- Tugas 1 sampai 7 selesai, kecuali uji langsung pertama di Tugas 7. Program evaluasi Tugas 8 selesai, biayanya belum diukur. Layar Review (Tugas 10) selesai, kecuali tes browser untuk `shipflow demo` yang menunggu Tugas 9.
 - Langkah berikutnya: `uv run shipflow eval --prompt v2 --limit 1 --max-cost 3`. Laporkan biayanya, lalu BERHENTI. Evaluasi penuh hanya jalan setelah pengguna menyetujui biayanya.
 - Soal ujian sudah disetujui pengguna dan dibekukan (`evals/cases/FROZEN.sha256`).
 - Hanya data sintetis. API key hanya dari `ANTHROPIC_API_KEY`: jangan ditampilkan, ditulis ke berkas, atau diminta lewat chat.
@@ -64,3 +64,9 @@ Task 8: Ruling: freight/shortage score = right rate(s) and plan; requirement fla
 Task 8: Ruling: --max-cost is a hard cap: reserves the per-run limit for every running case — cost: may stop slightly early.
 Task 8: Ruling: message wording is not auto-graded beyond the server-checked PO and dates — said in README.
 Task 8: harness built and committed (476 tests pass; real SDK exercised against local fake API, results only in scratchpad). NOT complete: Step "measure cost" (`uv run shipflow eval --prompt v2 --limit 1 --max-cost 3`) needs a key; no attached computer. Waiting for user: run on own computer (recommended) or env variable + new session.
+Task 10: review screen built (`shipflow serve`), 511 tests pass. Checked in a real browser: 375/768/1440 px no overflow, contrast >= 4.5:1, order+freight approved by keyboard only with and without JS, foreign page refused (403).
+Task 10: Ruling: new table run_events stores agent steps (spec wants them on screen, nothing stored them); replay (Task 9) must fill it through agents.store_event — cost if wrong: small schema change.
+Task 10: Ruling: freight is reviewed on its order's page and counts as one queue item; a failed run without a proposal gets its own page /runs/{id}.
+Task 10: Ruling: "Compare options" table added to freight, so the approver sees what was not chosen — cost if wrong: delete one block.
+Task 10 remaining: tests/e2e/test_review_browser.py runs `shipflow demo`, which Task 9 creates; write it then. Nav has only Review until Task 11 adds Orders and Evals.
+User chose option B for the key (env variable in environment "shipflow", new session), then asked to continue with the screen here.
