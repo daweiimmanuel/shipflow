@@ -1,0 +1,31 @@
+# Synthetic. Names, addresses and domains are invented.
+- {id: C01, name: Bright Press, email_domain: brightpress.example, address: "18 Foundry Lane, Easton", zone: 2, delivery_notes: ""}
+- {id: C02, name: Kite Schools, email_domain: kiteschools.example, address: "400 Orchard Road, Milbrook", zone: 1, delivery_notes: "School sites have no loading dock, so the driver needs a liftgate."}
+- {id: C03, name: Marlow Legal Services, email_domain: marlowlegal.example, address: "77 Court Street, Ashby", zone: 3, delivery_notes: "Please do not ship with Redline Freight. Two damaged deliveries last year."}
+- {id: C04, name: Harbor Print Co, email_domain: harborprint.example, address: "9 Quay Road, Saltmarsh", zone: 4, delivery_notes: "Receiving is closed on Fridays."}
+- id: C05
+  name: Oakline Office Supply
+  email_domain: oakline.example
+  address: "250 Depot Avenue, Milbrook"
+  zone: 1
+  delivery_notes: ""
+  aliases: {OAK-LTR20: NF-2011, OAK-LGL20: NF-2014, OAK-LTR24: NF-2411}
+- {id: C06, name: Pinecrest Clinic, email_domain: pinecrest.example, address: "31 Hollis Way, Easton", zone: 2, delivery_notes: "Front desk signs for deliveries. Ask for the duty manager."}
+- id: C07
+  name: Summit Copy Center
+  email_domain: summitcopy.example
+  address: "5 Ridge Plaza, Ashby"
+  zone: 3
+  delivery_notes: ""
+  aliases: {SC-100: NF-2011, SC-110: NF-2811, SC-200: NF-6511}
+- {id: C08, name: Tidewater Realty, email_domain: tidewater.example, address: "612 Shoreline Drive, Saltmarsh", zone: 4, delivery_notes: ""}
+- {id: C09, name: Juniper Books, email_domain: juniperbooks.example, address: "14 Mill Street, Easton", zone: 2, delivery_notes: "Basement storage. There is no dock or forklift on site, freight has to be lowered to street level by the truck."}
+- id: C10
+  name: Delta Forms
+  email_domain: deltaforms.example
+  address: "88 Press Court, Ashby"
+  zone: 3
+  delivery_notes: ""
+  aliases: {"4471": NF-2011Y, "4472": NF-2011P, "4480": NF-2011}
+- {id: C11, name: Northgate College, email_domain: northgate.example, address: "1 College Green, Milbrook", zone: 1, delivery_notes: "Gate code is required after 5 pm. Campus map is on file."}
+- {id: C12, name: Cedar & Finch Stationery, email_domain: cedarfinch.example, address: "203 Harbor Walk, Saltmarsh", zone: 4, delivery_notes: "We have an open billing dispute with Bluebird Parcel, so please use anyone else."}

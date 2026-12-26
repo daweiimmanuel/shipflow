@@ -1,0 +1,21 @@
+# Synthetic catalogue. Prices are cents per carton.
+- {sku: "NF-2011", name: "20 lb copy paper, white", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 4200}
+- {sku: "NF-2014", name: "20 lb copy paper, white", size: "legal", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 30, carton_lb: 64, price_cents: 5400}
+- {sku: "NF-2017", name: "20 lb copy paper, white", size: "ledger 11x17", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 5, cartons_per_pallet: 40, carton_lb: 50, price_cents: 4600}
+- {sku: "NF-2411", name: "24 lb premium paper, white", size: "letter", weight_gsm: 90, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 60, price_cents: 5600}
+- {sku: "NF-2414", name: "24 lb premium paper, white", size: "legal", weight_gsm: 90, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 30, carton_lb: 76, price_cents: 7100}
+- {sku: "NF-2811", name: "28 lb presentation paper, white", size: "letter", weight_gsm: 105, sheets_per_ream: 500, reams_per_carton: 8, cartons_per_pallet: 40, carton_lb: 56, price_cents: 6300}
+- {sku: "NF-3211", name: "32 lb presentation paper, white", size: "letter", weight_gsm: 120, sheets_per_ream: 500, reams_per_carton: 6, cartons_per_pallet: 40, carton_lb: 48, price_cents: 5900}
+- {sku: "NF-2011R", name: "20 lb copy paper, 30% recycled, white", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 4500}
+- {sku: "NF-2411R", name: "24 lb premium paper, 30% recycled, white", size: "letter", weight_gsm: 90, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 60, price_cents: 5900}
+- {sku: "NF-20A4", name: "20 lb copy paper, white", size: "A4", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 52, price_cents: 4400}
+- {sku: "NF-24A4", name: "24 lb premium paper, white", size: "A4", weight_gsm: 90, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 62, price_cents: 5800}
+- {sku: "NF-2011B", name: "20 lb colored paper, blue", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 5200}
+- {sku: "NF-2011Y", name: "20 lb colored paper, canary", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 5200}
+- {sku: "NF-2011P", name: "20 lb colored paper, pink", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 5200}
+- {sku: "NF-2011G", name: "20 lb colored paper, green", size: "letter", weight_gsm: 75, sheets_per_ream: 500, reams_per_carton: 10, cartons_per_pallet: 40, carton_lb: 50, price_cents: 5200}
+- {sku: "NF-6511", name: "65 lb cardstock, white", size: "letter", weight_gsm: 176, sheets_per_ream: 250, reams_per_carton: 8, cartons_per_pallet: 30, carton_lb: 48, price_cents: 7800}
+- {sku: "NF-6511I", name: "65 lb cardstock, ivory", size: "letter", weight_gsm: 176, sheets_per_ream: 250, reams_per_carton: 8, cartons_per_pallet: 30, carton_lb: 48, price_cents: 8100}
+- {sku: "NF-1111", name: "110 lb index stock, white", size: "letter", weight_gsm: 199, sheets_per_ream: 250, reams_per_carton: 8, cartons_per_pallet: 30, carton_lb: 54, price_cents: 8400}
+- {sku: "NF-7012", name: "70 lb text, uncoated white", size: "12x18", weight_gsm: 104, sheets_per_ream: 500, reams_per_carton: 4, cartons_per_pallet: 32, carton_lb: 62, price_cents: 7400}
+- {sku: "NF-8012", name: "80 lb text, gloss white", size: "12x18", weight_gsm: 118, sheets_per_ream: 500, reams_per_carton: 4, cartons_per_pallet: 32, carton_lb: 70, price_cents: 8800}
