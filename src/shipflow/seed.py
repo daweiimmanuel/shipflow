@@ -1,5 +1,6 @@
 """Load the synthetic ERP data."""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -16,7 +17,8 @@ def _read(name: str) -> list[dict]:
 def _insert(conn: sqlite3.Connection, table: str, row: dict) -> None:
     columns = ", ".join(row)
     marks = ", ".join("?" for _ in row)
-    conn.execute(f"INSERT INTO {table} ({columns}) VALUES ({marks})", list(row.values()))
+    values = [json.dumps(v) if isinstance(v, (dict, list)) else v for v in row.values()]
+    conn.execute(f"INSERT INTO {table} ({columns}) VALUES ({marks})", values)
 
 
 def load_erp(conn: sqlite3.Connection) -> None:
@@ -37,6 +39,14 @@ def load_erp(conn: sqlite3.Connection) -> None:
                 "INSERT INTO order_lines SELECT ?, sku, ?, price_cents FROM products WHERE sku = ?",
                 (order["id"], cartons, sku),
             )
+    conn.commit()
+
+
+def load_rows(conn: sqlite3.Connection, tables: dict[str, list[dict]]) -> None:
+    """Add rows on top of the base ERP data, for example what one evaluation case needs."""
+    for table, rows in tables.items():
+        for row in rows:
+            _insert(conn, table, row)
     conn.commit()
 
 

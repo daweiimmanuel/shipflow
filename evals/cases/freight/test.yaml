@@ -206,3 +206,36 @@
       PO SCC-4702, delivery by January 20.
 
       Ines
+- id: FT17
+  tags: [spot, no_capacity]
+  erp:
+    disruptions: [{kind: capacity, zone: 2, mode: FTL, starts_on: "2027-01-04", ends_on: "2027-01-15", note: "Contract carriers have no trucks for Easton."}]
+    freight_rates:
+      - {id: 911, carrier: Harrier Spot, mode: FTL, zone: 2, min_lb: 10001, max_lb: 44000, base_cents: 190000, cents_per_lb: 0, transit_days: 2, rate_type: spot, valid_from: "2027-01-04", valid_until: "2027-01-08"}
+      - {id: 912, carrier: Quayside Spot, mode: FTL, zone: 2, min_lb: 10001, max_lb: 44000, base_cents: 175000, cents_per_lb: 0, transit_days: 4, rate_type: spot, valid_from: "2027-01-04", valid_until: "2027-01-08"}
+  setup: {outcome: new_order, customer_id: C01, po_number: "88605", needed_by: 2027-01-11, lines: {NF-2011: 500}}
+  expected: {rate_id: 911, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: No firm trucks to zone 2. Quayside is cheaper but arrives January 12, a day late. Harrier arrives January 8 for $1,900, against a firm price of $1,410.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-05T08:45:00"
+    subject: PO 88605
+    body: |
+      PO 88605, 500 cartons of 20 lb white letter. The presses start on Monday, January 11, so it must be here by then.
+
+      Dana
+- id: FT18
+  tags: [spot, firm_first]
+  erp:
+    freight_rates: [{id: 921, carrier: Harrier Spot, mode: LTL, zone: 3, min_lb: 100, max_lb: 10000, base_cents: 7000, cents_per_lb: 12, transit_days: 3, rate_type: spot, valid_from: "2027-01-04", valid_until: "2027-01-15"}]
+  setup: {outcome: new_order, customer_id: C07, po_number: SCC-4720, needed_by: 2027-01-21, lines: {NF-2811: 70}}
+  expected: {rate_id: 331, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: The spot rate is cheaper ($540.40) and faster, but the firm Ironwood rate ($589.60) is on time, and firm rates come first.
+  email:
+    sender: manager@summitcopy.example
+    received_at: "2027-01-07T14:30:00"
+    subject: PO SCC-4720
+    body: |
+      Hello, 70 cartons of 28 lb white presentation paper, letter, on PO SCC-4720. January 21 is fine.
+
+      Ines

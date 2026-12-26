@@ -1,16 +1,22 @@
-"""Evaluation cases: an email, the state it starts from, and the correct answer."""
+"""Evaluation cases: an email or a delivery exception, the state it starts from, and the correct answer."""
 
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 
 import yaml
 
-from shipflow import proposals, seed
+from shipflow import exceptions, proposals, seed
 from shipflow.freight import Quote
-from shipflow.proposals import Evidence, Line, NewOrder, OrderChange
+from shipflow.proposals import Evidence, Line, Message, NewOrder, OrderChange
 
 CASES = seed.ROOT / "evals" / "cases"
-SPLITS = {"intake": ("dev", "test"), "freight": ("dev", "test"), "e2e": (None,)}
+SPLITS = {
+    "intake": ("dev", "test"),
+    "freight": ("dev", "test"),
+    "exceptions": ("dev", "test"),
+    "e2e": (None,),
+}
 
 
 @dataclass(frozen=True)
@@ -19,7 +25,8 @@ class Case:
     kind: str
     split: str
     tags: list[str]
-    email: dict
+    email: dict | None  # None: the case starts from a delivery exception
+    erp: dict  # rows added to the base data for this case
     setup: dict | None
     expected: dict
     why: str
@@ -32,9 +39,10 @@ def load(kind: str, split: str | None = None) -> list[Case]:
             continue
         path = CASES / kind / f"{name}.yaml" if name else CASES / f"{kind}.yaml"
         for raw in yaml.safe_load(path.read_text()):
-            email = {"id": f"email-{raw['id']}"} | raw["email"]
+            email = {"id": f"email-{raw['id']}"} | raw["email"] if "email" in raw else None
             found.append(
-                Case(raw["id"], kind, name or "test", raw["tags"], email, raw.get("setup"), raw["expected"], raw["why"])
+                Case(raw["id"], kind, name or "test", raw["tags"], email, raw.get("erp", {}), raw.get("setup"),
+                     raw["expected"], raw["why"])
             )
     return found
 
@@ -51,6 +59,23 @@ def policy_choice(quote: Quote) -> int | None:
     return None
 
 
+def policy_plan(quotes: dict[str, Quote], complete_only: bool) -> tuple[str, list[int | None]]:
+    """Wait if the whole order can still be on time. Otherwise split, unless that is impossible or not accepted."""
+    if complete_only or "ready" not in quotes or any(o.on_time for o in quotes["complete"].options):
+        return "wait", [policy_choice(quotes["complete"])]
+    return "split", [policy_choice(quotes["ready"]), policy_choice(quotes["rest"])]
+
+
+def prepare(conn: sqlite3.Connection, case: Case) -> int | None:
+    """Load what the case adds to the ERP, and its email. Returns the exception id if there is no email."""
+    seed.load_rows(conn, case.erp)
+    if case.email:
+        seed.load_email(conn, case.email)
+        return None
+    [exception_id] = exceptions.scan(conn)
+    return exception_id
+
+
 def expected_order(case: Case) -> dict:
     if case.kind == "freight":
         return case.setup
@@ -60,12 +85,47 @@ def expected_order(case: Case) -> dict:
 def expected_freight(case: Case) -> dict | None:
     if case.kind == "freight":
         return case.expected
-    return case.expected["freight"] if case.kind == "e2e" else None
+    return case.expected.get("freight") if case.kind == "e2e" else None
+
+
+def expected_exception(case: Case) -> dict | None:
+    return case.expected.get("exception") if case.kind == "e2e" else case.expected
+
+
+def create_expected_exception(conn: sqlite3.Connection, case: Case, exception_id: int) -> int:
+    """Store the correct answer to a delivery exception, with a plain message."""
+    expected = expected_exception(case)
+    order_id = exceptions.get(conn, exception_id).order_id
+    row = conn.execute(
+        """SELECT o.po_number, c.delivery_notes FROM orders o JOIN customers c ON c.id = o.customer_id
+           WHERE o.id = ?""", (order_id,)
+    ).fetchone()
+
+    def message(dates) -> Message:
+        return Message(subject=f"PO {row['po_number']}", body=" and ".join(f"{d:%B} {d.day}" for d in dates))
+
+    if expected["kind"] == "delay_notice":
+        return proposals.create_delay_notice(
+            conn, run_id=case.id, exception_id=exception_id, message=message([date.fromisoformat(expected["new_eta"])])
+        )
+    needs = {k: expected[k] for k in ("needs_liftgate", "excluded_carriers", "closed_weekdays")}
+    quotes = proposals.quote_fulfilment(conn, exception_id, **needs)
+    keys = ["complete"] if expected["plan"] == "wait" else ["ready", "rest"]
+    chosen = [
+        next(o for o in quotes[key].options if o.rate_id == rate_id) for key, rate_id in zip(keys, expected["rate_ids"])
+    ]
+    evidence = [
+        Evidence(field=name, quote=row["delivery_notes"]) for name in [*needs, "complete_only"] if expected[name]
+    ]
+    return proposals.create_fulfilment(
+        conn, run_id=case.id, exception_id=exception_id, plan=expected["plan"], rate_ids=expected["rate_ids"], **needs,
+        complete_only=expected["complete_only"], reason=case.why, evidence=evidence,
+        message=message([o.eta for o in chosen]),
+    )
 
 
 def create_expected_order(conn: sqlite3.Connection, case: Case, run_id: str = "setup") -> int | None:
-    """Load the email and store the correct order proposal. This is where a freight case starts."""
-    seed.load_email(conn, case.email)
+    """Store the correct order proposal for an email. This is where a freight case starts. Call prepare first."""
     order = expected_order(case)
     if order["outcome"] not in proposals.ORDER_KINDS:
         return None

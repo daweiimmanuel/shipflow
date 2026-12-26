@@ -7,26 +7,29 @@ from shipflow.evals import cases
 from shipflow.freight import Option, Quote
 from shipflow.seed import ROOT
 
-ALL = cases.load("intake") + cases.load("freight") + cases.load("e2e")
+ALL = cases.load("intake") + cases.load("freight") + cases.load("exceptions") + cases.load("e2e")
+EMAILS = [c for c in ALL if c.email]
+EXCEPTIONS = [c for c in ALL if not c.email]
 ids = [c.id for c in ALL]
 
 
 def test_split_sizes():
-    sizes = {(k, s): len(cases.load(k, s)) for k in ("intake", "freight") for s in ("dev", "test")}
-    assert sizes == {("intake", "dev"): 16, ("intake", "test"): 24, ("freight", "dev"): 10, ("freight", "test"): 16}
-    assert len(cases.load("e2e")) == 6
+    sizes = {(k, s): len(cases.load(k, s)) for k in ("intake", "freight", "exceptions") for s in ("dev", "test")}
+    assert sizes == {("intake", "dev"): 16, ("intake", "test"): 24, ("freight", "dev"): 11, ("freight", "test"): 18,
+                     ("exceptions", "dev"): 3, ("exceptions", "test"): 6}
+    assert len(cases.load("e2e")) == 9
 
 
 def test_ids_and_emails_are_unique():
     assert len(set(ids)) == len(ids)
     examples = [f.read_text() for f in ROOT.glob(".claude/skills/*/examples/*-input.*")]
-    bodies = Counter(p.normalize(c.email["body"]) for c in ALL)
+    bodies = Counter(p.normalize(c.email["body"]) for c in EMAILS)
     assert max(bodies.values()) == 1
-    assert not [c.id for c in ALL if any(p.normalize(c.email["body"]) in p.normalize(e) for e in examples)]
+    assert not [c.id for c in EMAILS if any(p.normalize(c.email["body"]) in p.normalize(e) for e in examples)]
 
 
 def test_senders_are_synthetic():
-    assert all(c.email["sender"].endswith(".example") for c in ALL)
+    assert all(c.email["sender"].endswith(".example") for c in EMAILS)
 
 
 def test_test_split_covers_every_outcome_and_injection():
@@ -35,9 +38,10 @@ def test_test_split_covers_every_outcome_and_injection():
     assert any("injection" in c.tags for c in test)
 
 
-@pytest.mark.parametrize("case", ALL, ids=ids)
+@pytest.mark.parametrize("case", EMAILS, ids=lambda c: c.id)
 def test_expected_answer_is_valid_in_the_erp(erp, case):
     """The answer key must itself pass every rule a proposal has to pass."""
+    cases.prepare(erp, case)
     order_id = cases.create_expected_order(erp, case)
     freight = cases.expected_freight(case)
     if freight is None:
@@ -46,6 +50,34 @@ def test_expected_answer_is_valid_in_the_erp(erp, case):
     assert cases.policy_choice(quote) == freight["rate_id"]
     chosen = next(o for o in quote.options if o.rate_id == freight["rate_id"])
     assert chosen.trucks == freight.get("trucks", 1)
+
+
+@pytest.mark.parametrize("case", EXCEPTIONS, ids=lambda c: c.id)
+def test_expected_exception_answer_is_valid(erp, case):
+    exception_id = cases.prepare(erp, case)
+    expected = cases.expected_exception(case)
+    proposal = p.get(erp, cases.create_expected_exception(erp, case, exception_id))
+    assert proposal.kind == expected["kind"]
+    if expected["kind"] == "delay_notice":
+        assert (proposal.payload.new_eta.isoformat(), proposal.payload.on_time) == (expected["new_eta"], expected["on_time"])
+        return
+    needs = {k: expected[k] for k in ("needs_liftgate", "excluded_carriers", "closed_weekdays")}
+    quotes = p.quote_fulfilment(erp, exception_id, **needs)
+    assert cases.policy_plan(quotes, expected["complete_only"]) == (expected["plan"], expected["rate_ids"])
+
+
+def test_scenarios_do_not_affect_each_other(erp):
+    """The demo loads every end-to-end scenario into one database."""
+    scenarios = cases.load("e2e")
+    prepared = {case.id: cases.prepare(erp, case) for case in scenarios}
+    for case in scenarios:
+        if not case.email:
+            assert cases.create_expected_exception(erp, case, prepared[case.id])
+            continue
+        order_id = cases.create_expected_order(erp, case, run_id=case.id)
+        if freight := cases.expected_freight(case):
+            quote = p.quote_for(erp, order_id, freight["needs_liftgate"], freight["excluded_carriers"], freight["closed_weekdays"])
+            assert cases.policy_choice(quote) == freight["rate_id"], case.id
 
 
 def option(rate_id, cost, day, on_time, rate_type="firm"):

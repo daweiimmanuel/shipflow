@@ -3,9 +3,10 @@ import os
 import sys
 
 import pytest
-from helpers import add_disruption, add_email, add_spot, create_order, dump_erp
+from helpers import add_disruption, add_email, add_production, add_shipment, add_spot, create_order, dump_erp
 from mcp import Client, StdioServerParameters
 
+from shipflow import exceptions
 from shipflow import proposals as p
 from shipflow.mcp_server import FREIGHT_TOOLS, INTAKE_TOOLS, build_server
 
@@ -163,3 +164,40 @@ async def test_stdio_server_starts(erp_path):
     async with Client(server) as c:
         await call(c, "propose_new_order", **VALID_ORDER)
         assert (await call(c, "get_proposal", proposal_id=1))["needed_by"] == "2027-01-14"
+
+
+NEEDS = {k: v for k, v in FREIGHT.items() if k != "proposal_id"}
+
+
+async def test_shortage_tools(client, erp):
+    add_production(erp)
+    exceptions.scan(erp)
+    exception = await call(client, "get_exception", exception_id=1)
+    assert (exception["kind"], exception["order"]["po_number"]) == ("shortage", "NGC-1187")
+    assert exception["customer"]["id"] == "C11"
+    quotes = await call(client, "quote_fulfilment", exception_id=1, **NEEDS)
+    assert set(quotes) == {"complete", "ready", "rest"}
+    assert quotes["ready"]["options"][0]["rate_id"] == 131
+    message = {"subject": "Order NGC-1187", "body": "80 cartons on January 8, 40 on January 15."}
+    args = dict(exception_id=1, plan="split", rate_ids=[131, 110], complete_only=False, reason="Late", evidence=[], **NEEDS)
+    refused = await client.call_tool("propose_fulfilment", args)
+    assert refused.is_error and "message" in refused.content[0].text
+    result = await call(client, "propose_fulfilment", **args, message=message)
+    assert p.get(erp, result["proposal_id"]).status == "pending"
+
+
+async def test_delay_tools(client, erp):
+    add_shipment(erp)
+    add_disruption(erp, "congestion", zone=2, delay_days=2, note="Snow on the pass")
+    exceptions.scan(erp)
+    exception = await call(client, "get_exception", exception_id=1)
+    assert exception["details"]["new_eta"] == "2027-01-11"
+    assert exception["details"]["on_time"] is True
+    result = await call(client, "propose_delay_notice", exception_id=1,
+                        message={"subject": "PO 88190", "body": "Now arriving January 11."})
+    assert p.get(erp, result["proposal_id"]).kind == "delay_notice"
+
+
+async def test_unknown_exception_message_reaches_agent(client):
+    result = await client.call_tool("get_exception", {"exception_id": 9})
+    assert result.is_error and "Unknown exception 9" in result.content[0].text

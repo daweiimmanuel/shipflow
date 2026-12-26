@@ -126,3 +126,17 @@
       Three cartons of 20 lb white letter on PO CF-3101, by January 13.
 
       Hugo
+- id: FD11
+  tags: [spot, no_capacity]
+  erp:
+    disruptions: [{kind: capacity, zone: 1, mode: LTL, starts_on: "2027-01-04", ends_on: "2027-01-15", note: "Post-holiday trailer shortage around Milbrook."}]
+    freight_rates: [{id: 901, carrier: Harrier Spot, mode: LTL, zone: 1, min_lb: 100, max_lb: 10000, base_cents: 9000, cents_per_lb: 12, transit_days: 2, rate_type: spot, valid_from: "2027-01-04", valid_until: "2027-01-08"}]
+  setup: {outcome: new_order, customer_id: C05, po_number: OAK-9220, needed_by: 2027-01-08, lines: {NF-2411: 100}}
+  expected: {rate_id: 901, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: No firm LTL capacity to zone 1. The spot rate costs $810 against a firm price of $620 and arrives January 7.
+  email:
+    sender: purchasing@oakline.example
+    received_at: "2027-01-04T13:20:00"
+    subject: PO OAK-9220
+    body: |
+      Oakline PO OAK-9220: 100 cartons of 24 lb premium white letter. Required date 01/08/2027.
