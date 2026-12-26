@@ -1,0 +1,106 @@
+from datetime import date
+
+import pytest
+
+from shipflow.freight import add_business_days, quote
+
+MON, THU = date(2027, 1, 4), date(2027, 1, 14)
+
+
+@pytest.fixture
+def rates(erp):
+    """Replace the tariff with one small, hand-checkable table."""
+    erp.execute("DELETE FROM freight_rates")
+
+    def add(id, carrier="Alpha", zone=2, lo=0, hi=10000, base=5000, per_lb=10, transit=2, lift=7500):
+        erp.execute(
+            "INSERT INTO freight_rates VALUES (?, ?, 'LTL', ?, ?, ?, ?, ?, ?, ?, 1)",
+            (id, carrier, zone, lo, hi, base, per_lb, transit, lift),
+        )
+
+    return add
+
+
+def ask(erp, lines=(("NF-2011", 80),), zone=2, received=MON, needed_by=THU, liftgate=False, excluded=(), closed=()):
+    return quote(
+        erp, zone=zone, lines=list(lines), received=received, needed_by=needed_by,
+        needs_liftgate=liftgate, excluded_carriers=list(excluded), closed_weekdays=list(closed),
+    )
+
+
+def test_business_days_skip_weekend():
+    assert add_business_days(date(2027, 1, 8), 1) == date(2027, 1, 11)
+
+
+def test_business_days_from_a_saturday():
+    assert add_business_days(date(2027, 1, 9), 1) == date(2027, 1, 11)
+
+
+def test_cost_and_eta(erp, rates):
+    rates(1)
+    q = ask(erp, liftgate=True)
+    assert q.weight_lb == 4000
+    o = q.options[0]
+    assert (o.cost_cents, o.ship_date, o.eta, o.on_time) == (52500, date(2027, 1, 5), date(2027, 1, 7), True)
+
+
+def test_liftgate_fee_only_when_needed(erp, rates):
+    rates(1)
+    assert ask(erp).options[0].cost_cents == 45000
+
+
+@pytest.mark.parametrize("lo, hi, found", [(4000, 5000, 1), (3000, 4000, 1), (4001, 5000, 0), (3000, 3999, 0)])
+def test_weight_band_edges_inclusive(erp, rates, lo, hi, found):
+    rates(1, lo=lo, hi=hi)
+    assert len(ask(erp).options) == found
+
+
+def test_excluded_carrier_absent_ignoring_case(erp, rates):
+    rates(1, carrier="Alpha")
+    rates(2, carrier="Beta")
+    assert [o.carrier for o in ask(erp, excluded=["alpha"]).options] == ["Beta"]
+
+
+def test_liftgate_unavailable_rate_absent(erp, rates):
+    rates(1, lift=None)
+    rates(2)
+    assert [o.rate_id for o in ask(erp, liftgate=True).options] == [2]
+    assert [o.rate_id for o in ask(erp).options] == [1, 2]
+
+
+def test_late_option_kept_with_on_time_false(erp, rates):
+    rates(1, transit=9)
+    o = ask(erp).options[0]
+    assert (o.eta, o.on_time) == (date(2027, 1, 18), False)
+
+
+def test_arrival_on_closed_day_moves_to_next_open_day(erp, rates):
+    rates(1, transit=3)  # would arrive Friday 8 January
+    o = ask(erp, closed=["Fri"], needed_by=date(2027, 1, 8)).options[0]
+    assert (o.eta, o.on_time) == (date(2027, 1, 11), False)
+
+
+def test_unknown_closed_weekday_rejected(erp, rates):
+    rates(1)
+    with pytest.raises(ValueError, match="Frday"):
+        ask(erp, closed=["Frday"])
+
+
+def test_sorted_by_cost_then_eta(erp, rates):
+    rates(1, base=9000)
+    rates(2, base=5000, transit=4)
+    rates(3, base=5000, transit=1)
+    assert [o.rate_id for o in ask(erp).options] == [3, 2, 1]
+
+
+def test_no_rate_returns_empty_with_note(erp):
+    q = ask(erp, zone=4, lines=[("NF-2011", 401)])  # 20,050 lb, no truckload in zone 4
+    assert q.options == []
+    assert "No rate covers 20,050 lb to zone 4" in q.note
+
+
+def test_note_says_when_requirements_removed_every_rate(erp, rates):
+    rates(1, lift=None)
+    q = ask(erp, liftgate=True)
+    assert q.options == []
+    assert "requirements" in q.note
