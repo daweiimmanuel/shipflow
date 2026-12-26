@@ -42,6 +42,22 @@ def run(args) -> None:
         sys.exit(result.error)
 
 
+def evaluate(args) -> None:
+    from shipflow import agents
+    from shipflow.evals import cases, report, runner
+
+    try:
+        path = asyncio.run(
+            runner.run_eval(
+                prompt=args.prompt, split=args.split, reps=args.reps, limit=args.limit, max_cost_usd=args.max_cost,
+                kinds=args.kind or list(cases.SPLITS), model=args.model or agents.DEFAULT_MODEL, progress=print,
+            )
+        )
+    except (agents.MissingKey, runner.SetupChanged) as error:
+        sys.exit(str(error))
+    print(report.text(report.summarize(path)))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="shipflow", description=__doc__)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
@@ -55,5 +71,14 @@ def main(argv: list[str] | None = None) -> None:
     live.add_argument("--prompt", default="v2")
     live.add_argument("--model")
     live.set_defaults(func=run)
+    score = commands.add_parser("eval", help="score a prompt version live (needs ANTHROPIC_API_KEY, costs money)")
+    score.add_argument("--prompt", required=True)
+    score.add_argument("--split", choices=["dev", "test"], default="dev")
+    score.add_argument("--kind", action="append", choices=["intake", "freight", "exceptions", "e2e"])
+    score.add_argument("--reps", type=int, default=1)
+    score.add_argument("--limit", type=int, help="only the first N cases of each kind")
+    score.add_argument("--max-cost", type=float, required=True, help="hard limit in USD")
+    score.add_argument("--model")
+    score.set_defaults(func=evaluate)
     args = parser.parse_args(argv)
     args.func(args)

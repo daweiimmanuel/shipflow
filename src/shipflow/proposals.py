@@ -173,6 +173,12 @@ def get(conn: sqlite3.Connection, proposal_id: int) -> Proposal:
     )
 
 
+def all_for(conn: sqlite3.Connection, run_id: str | None = None) -> list[Proposal]:
+    """Every proposal, or only those of one run, oldest first."""
+    rows = conn.execute("SELECT id FROM proposals WHERE ?1 IS NULL OR run_id = ?1 ORDER BY id", (run_id,)).fetchall()
+    return [get(conn, row["id"]) for row in rows]
+
+
 def create(
     conn: sqlite3.Connection,
     *,

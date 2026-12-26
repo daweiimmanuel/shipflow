@@ -66,6 +66,11 @@ class RunResult:
 OnEvent = Callable[[Event], None]
 
 
+def require_key() -> None:
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise MissingKey("Set ANTHROPIC_API_KEY to run the agents live. `shipflow demo` works without a key.")
+
+
 def build_options(db_path: Path, run_id: str, prompt_version: str, model: str) -> ClaudeAgentOptions:
     prompts = ROOT / "prompts" / prompt_version
     config = yaml.safe_load((prompts / "config.yaml").read_text())
@@ -132,8 +137,7 @@ async def run_exception(db_path: Path, exception_id: int, prompt_version: str, *
 
 
 async def _run(db_path, prompt, prompt_version, model, on_event, email_id=None, exception_id=None) -> RunResult:
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise MissingKey("Set ANTHROPIC_API_KEY to run the agents live. `shipflow demo` works without a key.")
+    require_key()
     run_id = uuid.uuid4().hex[:12]
     options = build_options(db_path, run_id, prompt_version, model)
     conn = db.connect(db_path)

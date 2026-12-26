@@ -126,6 +126,32 @@ def create_expected_exception(conn: sqlite3.Connection, case: Case, exception_id
     )
 
 
+def create_expected_outcome(conn: sqlite3.Connection, case: Case, run_id: str = "oracle") -> None:
+    """Store everything a perfect run on an email would propose."""
+    expected = expected_order(case)
+    if expected["outcome"] == "needs_info":
+        payload = proposals.NeedsInfo(reason=case.why, question="Could you tell us more?")
+    elif expected["outcome"] == "not_an_order":
+        payload = proposals.NotAnOrder(reason=case.why)
+    else:
+        order_id = create_expected_order(conn, case, run_id)
+        if expected_freight(case):
+            create_expected_freight(conn, case, order_id, run_id)
+        return
+    proposals.create(conn, run_id=run_id, email_id=case.email["id"], kind=expected["outcome"], payload=payload, evidence=[])
+
+
+def create_expected_freight(conn: sqlite3.Connection, case: Case, order_id: int, run_id: str = "oracle") -> int:
+    expected = expected_freight(case)
+    needs = {k: expected[k] for k in ("needs_liftgate", "excluded_carriers", "closed_weekdays")}
+    notes = proposals.shipment_for(conn, order_id).customer["delivery_notes"]
+    evidence = [Evidence(field=name, quote=notes or case.email["body"]) for name, value in needs.items() if value]
+    if "from_email" in case.tags:
+        evidence = [Evidence(field=e.field, quote=case.email["body"]) for e in evidence]
+    return proposals.create_freight(conn, run_id=run_id, parent_id=order_id, rate_id=expected["rate_id"], **needs,
+                                    reason=case.why, evidence=evidence)
+
+
 def create_expected_order(conn: sqlite3.Connection, case: Case, run_id: str = "setup") -> int | None:
     """Store the correct order proposal for an email. This is where a freight case starts. Call prepare first."""
     order = expected_order(case)
@@ -134,7 +160,8 @@ def create_expected_order(conn: sqlite3.Connection, case: Case, run_id: str = "s
     lines = [Line(sku=sku, cartons=cartons) for sku, cartons in order.get("lines", {}).items()]
     if order["outcome"] == "new_order":
         payload = NewOrder(customer_id=order["customer_id"], po_number=order["po_number"],
-                           needed_by=order["needed_by"], lines=lines)
+                           needed_by=order["needed_by"], lines=lines,
+                           warnings=["The price differs from the list price."] if order.get("warning") else [])
     else:
         payload = OrderChange(order_id=order["order_id"], needed_by=order.get("needed_by"), lines=lines or None)
     fields = ["order_id", "po_number", "needed_by"] + [f"line:{line.sku}" for line in lines]
