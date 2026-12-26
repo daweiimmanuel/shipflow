@@ -102,7 +102,7 @@ Penjagaan, berlapis:
 1. **Tidak ada alat** untuk menyetujui atau mengubah order.
 2. **Koneksi database MCP server** memakai SQLite authorizer yang hanya mengizinkan penambahan baris `proposals`. Menulis ke tabel lain gagal walaupun ada bug. Trigger database juga mencegah usulan lama ditimpa atau usulan baru dibuat langsung berstatus disetujui.
 3. **Alat bawaan** (Bash, Read, Write, WebFetch, dan lainnya) tidak diberikan ke orchestrator maupun agen. Orchestrator hanya punya alat delegasi.
-4. **Validasi di server:** SKU dan customer harus ada, jumlah harus positif, dan tiap kutipan bukti harus benar-benar muncul di email.
+4. **Validasi di server:** SKU dan customer harus ada, jumlah harus positif, dan tiap kutipan bukti harus benar-benar muncul di email (subjek atau isi) atau catatan pengiriman. Customer dan order harus cocok dengan domain email pengirim, jadi sebuah email tidak bisa mengubah order customer lain. Order yang sudah dikirim tidak bisa diubah.
 
 `quote_freight` menghitung berat, biaya, dan tanggal tiba dengan kode biasa. Tugas agen freight adalah bagian yang butuh penilaian: menerjemahkan catatan bebas ("no dock, driver needs a liftgate") menjadi syarat, lalu memilih. README menjelaskan pembagian ini, karena reviewer wajar bertanya mengapa freight butuh LLM.
 
@@ -119,7 +119,9 @@ Penjagaan, berlapis:
 
 Masing-masing berisi `SKILL.md` dan folder `examples/` dengan minimal tiga pasang input-output, termasuk satu kasus yang seharusnya ditolak atau ditanyakan. Contoh terpenting juga ditulis di SKILL.md karena agen tidak punya alat baca berkas. Contoh ini tidak boleh sama dengan kasus evaluasi.
 
-Aturan freight **[usulan]**: penuhi syarat wajib (liftgate, carrier terlarang, tiba paling lambat pada tanggal diminta), lalu pilih yang termurah. Kalau sama, pilih yang tercepat. Kalau tidak ada yang tepat waktu, usulkan yang tercepat dan beri peringatan terlambat.
+Aturan freight **[usulan]**: penuhi syarat wajib (liftgate, carrier terlarang, hari tutup penerimaan, tiba paling lambat pada tanggal diminta), lalu pilih yang termurah. Kalau sama, pilih yang tercepat. Kalau tidak ada yang tepat waktu, usulkan yang tercepat, lalu yang termurah, dan beri peringatan terlambat.
+
+Aturan jumlah: order selalu dalam karton utuh. Rim yang tidak genap satu karton menjadi `needs_info`.
 
 ## 7. Layar
 

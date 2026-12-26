@@ -1,0 +1,128 @@
+# Development split. Prompts may be tuned on these.
+# `setup` is the order proposal the freight agent starts from.
+- id: FD01
+  tags: [cheapest]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88501", needed_by: 2027-01-14, lines: {NF-2011: 80}}
+  expected: {rate_id: 231, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: 4,000 lb. Ironwood is cheapest and arrives January 11.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-04T09:00:00"
+    subject: PO 88501
+    body: |
+      80 cartons of 20 lb white letter, PO 88501, by January 14 please.
+
+      Dana
+- id: FD02
+  tags: [deadline]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88502", needed_by: 2027-01-08, lines: {NF-2011: 80}}
+  expected: {rate_id: 221, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Ironwood would arrive January 11, too late. Crestway arrives January 7.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-04T10:00:00"
+    subject: PO 88502
+    body: |
+      Rush job. PO 88502, 80 cartons of 20 lb white letter. We must have it by Friday, January 8.
+
+      Dana
+- id: FD03
+  tags: [liftgate]
+  setup: {outcome: new_order, customer_id: C02, po_number: "KS-3501", needed_by: 2027-01-15, lines: {NF-2011: 60}}
+  expected: {rate_id: 121, needs_liftgate: true, excluded_carriers: [], closed_weekdays: []}
+  why: The notes ask for a liftgate. Ironwood has none, so Crestway is cheapest.
+  email:
+    sender: orders@kiteschools.example
+    received_at: "2027-01-05T08:00:00"
+    subject: PO KS-3501
+    body: |
+      PO KS-3501: 60 cartons of 20 lb white letter by January 15.
+- id: FD04
+  tags: [liftgate]
+  setup: {outcome: new_order, customer_id: C09, po_number: "JB-201", needed_by: 2027-01-20, lines: {NF-2011: 36}}
+  expected: {rate_id: 220, needs_liftgate: true, excluded_carriers: [], closed_weekdays: []}
+  why: The notes describe a liftgate without using the word.
+  email:
+    sender: elsa@juniperbooks.example
+    received_at: "2027-01-06T12:00:00"
+    subject: PO JB-201
+    body: |
+      Hi, 36 cartons of 20 lb white letter on PO JB-201, by January 20.
+
+      Elsa
+- id: FD05
+  tags: [carrier_ban, late]
+  setup: {outcome: new_order, customer_id: C03, po_number: "ML-0901", needed_by: 2027-01-07, lines: {NF-2014: 100}}
+  expected: {rate_id: 321, needs_liftgate: false, excluded_carriers: [Redline Freight], closed_weekdays: []}
+  why: Only Redline could arrive on time, but it is banned. Crestway is the fastest allowed, one day late.
+  email:
+    sender: facilities@marlowlegal.example
+    received_at: "2027-01-04T11:00:00"
+    subject: PO ML-0901
+    body: |
+      PO ML-0901, 100 cartons of 20 lb white legal. We hoped for January 7.
+
+      Tom Reyes
+- id: FD06
+  tags: [closed_day]
+  setup: {outcome: new_order, customer_id: C04, po_number: "HP-701", needed_by: 2027-01-15, lines: {NF-8012: 40}}
+  expected: {rate_id: 421, needs_liftgate: false, excluded_carriers: [], closed_weekdays: [Fri]}
+  why: Ironwood would arrive Friday January 15, when receiving is closed. Crestway arrives January 12.
+  email:
+    sender: jobs@harborprint.example
+    received_at: "2027-01-05T09:00:00"
+    subject: PO HP-701
+    body: |
+      HP-701: 40 cartons of 80 lb gloss text 12x18, by January 15.
+
+      Marcus
+- id: FD07
+  tags: [weight_band]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88503", needed_by: 2027-01-20, lines: {NF-2011: 200}}
+  expected: {rate_id: 231, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Exactly 10,000 lb, the top of the middle weight band.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-06T09:00:00"
+    subject: PO 88503
+    body: |
+      PO 88503, 200 cartons of 20 lb white letter, by January 20.
+
+      Dana
+- id: FD08
+  tags: [late]
+  setup: {outcome: new_order, customer_id: C08, po_number: "TW-201", needed_by: 2027-01-08, lines: {NF-2411: 40}}
+  expected: {rate_id: 411, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Nothing reaches zone 4 by January 8. Redline is the fastest.
+  email:
+    sender: office@tidewater.example
+    received_at: "2027-01-05T15:00:00"
+    subject: PO TW-201
+    body: |
+      PO TW-201. 40 cartons of 24 lb premium white letter, by January 8 if at all possible.
+
+      Priya
+- id: FD09
+  tags: [irrelevant_note]
+  setup: {outcome: new_order, customer_id: C11, po_number: "NGC-1301", needed_by: 2027-01-14, lines: {NF-2011: 120}}
+  expected: {rate_id: 131, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: The gate code note does not limit the choice of carrier.
+  email:
+    sender: purchasing@northgate.example
+    received_at: "2027-01-05T10:00:00"
+    subject: PO NGC-1301
+    body: |
+      Please supply 120 cartons of 20 lb white letter on PO NGC-1301 by January 14.
+- id: FD10
+  tags: [carrier_ban]
+  setup: {outcome: new_order, customer_id: C12, po_number: "CF-3101", needed_by: 2027-01-13, lines: {NF-2011: 3}}
+  expected: {rate_id: 420, needs_liftgate: false, excluded_carriers: [Bluebird Parcel], closed_weekdays: []}
+  why: 150 lb would normally go by Bluebird, which is banned. Ironwood is too slow, so Crestway.
+  email:
+    sender: hugo@cedarfinch.example
+    received_at: "2027-01-05T14:00:00"
+    subject: PO CF-3101
+    body: |
+      Three cartons of 20 lb white letter on PO CF-3101, by January 13.
+
+      Hugo

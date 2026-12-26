@@ -1,0 +1,255 @@
+# Development split. Prompts may be tuned on these. Expected answers were written before the emails.
+- id: ID01
+  tags: [clean]
+  expected: {outcome: new_order, customer_id: C01, po_number: "88240", needed_by: 2027-01-14, lines: {NF-2011: 40}}
+  why: Everything is stated plainly.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-04T09:12:00"
+    subject: Purchase order 88240
+    body: |
+      Hello,
+
+      Please enter our PO 88240:
+      40 cartons of 20 lb white copy paper, letter size.
+      We need it here by January 14, 2027.
+
+      Thank you,
+      Dana Whitlock
+      Bright Press
+- id: ID02
+  tags: [clean]
+  expected: {outcome: new_order, customer_id: C08, po_number: TW-81, needed_by: 2027-01-21, lines: {NF-2411: 20, NF-2811: 10}}
+  why: Two lines, both in cartons.
+  email:
+    sender: office@tidewater.example
+    received_at: "2027-01-05T14:40:00"
+    subject: Order for the Saltmarsh office
+    body: |
+      Good afternoon,
+
+      PO number: TW-81
+      Deliver by: 21 January 2027
+
+      - 20 cartons, 24 lb premium white, letter
+      - 10 cartons, 28 lb presentation white, letter
+
+      Regards,
+      Priya Nair, Tidewater Realty
+- id: ID03
+  tags: [mixed_units]
+  expected: {outcome: new_order, customer_id: C03, po_number: ML-0801, needed_by: 2027-01-20, lines: {NF-2014: 30, NF-2011: 5}}
+  why: One pallet of legal is 30 cartons, not 40. 50 reams of letter is 5 cartons.
+  email:
+    sender: facilities@marlowlegal.example
+    received_at: "2027-01-06T10:05:00"
+    subject: PO ML-0801
+    body: |
+      Hi,
+
+      Could you send us 1 pallet of 20 lb white legal and 50 reams of 20 lb white letter?
+      PO is ML-0801, and we would like it by January 20.
+
+      Best,
+      Tom Reyes
+- id: ID04
+  tags: [mixed_units]
+  expected: {outcome: new_order, customer_id: C06, po_number: PC-240, needed_by: 2027-01-18, lines: {NF-2811: 5}}
+  why: The 28 lb paper has 8 reams per carton, so 40 reams is 5 cartons.
+  email:
+    sender: supplies@pinecrest.example
+    received_at: "2027-01-05T08:30:00"
+    subject: Paper order PC-240
+    body: |
+      Hello, this is the supplies desk at Pinecrest.
+
+      We need 40 reams of the 28 lb white letter paper for patient brochures.
+      Our PO is PC-240. Delivery on or before Monday, January 18 please.
+
+      Thanks!
+- id: ID05
+  tags: [mixed_units]
+  expected: {outcome: new_order, customer_id: C04, po_number: HP-570, needed_by: 2027-01-25, lines: {NF-8012: 16, NF-7012: 2}}
+  why: Half of a 32-carton pallet is 16. The 70 lb text has 4 reams per carton, so 8 reams is 2 cartons.
+  email:
+    sender: jobs@harborprint.example
+    received_at: "2027-01-07T16:22:00"
+    subject: HP-570
+    body: |
+      Need stock for a catalogue run, PO HP-570:
+
+      half a pallet of 80 lb gloss text 12x18
+      8 reams of 70 lb uncoated text 12x18
+
+      Must be on the floor by Jan 25.
+
+      Marcus / Harbor Print Co
+- id: ID06
+  tags: [customer_codes]
+  expected: {outcome: new_order, customer_id: C05, po_number: OAK-9102, needed_by: 2027-01-13, lines: {NF-2011: 30, NF-2014: 15}}
+  why: Both items use Oakline's own codes.
+  email:
+    sender: purchasing@oakline.example
+    received_at: "2027-01-04T11:00:00"
+    subject: Oakline PO OAK-9102
+    body: |
+      Oakline Office Supply purchase order OAK-9102
+
+      Item          Qty (ctn)
+      OAK-LTR20     30
+      OAK-LGL20     15
+
+      Required date: 01/13/2027
+- id: ID07
+  tags: [customer_codes]
+  expected: {outcome: new_order, customer_id: C10, po_number: DF-60110, needed_by: 2027-01-19, lines: {NF-2011Y: 20, NF-2011P: 20}}
+  why: Delta's codes are plain numbers that could be mistaken for quantities.
+  email:
+    sender: lena@deltaforms.example
+    received_at: "2027-01-06T13:18:00"
+    subject: DF-60110
+    body: |
+      Hi there,
+
+      Same as usual please: twenty cartons each of 4471 and 4472 against PO DF-60110.
+      In our warehouse by January 19.
+
+      Lena
+- id: ID08
+  tags: [relative_date]
+  expected: {outcome: new_order, customer_id: C02, po_number: KS-3340, needed_by: 2027-01-15, lines: {NF-2011: 60}}
+  why: Received Wednesday January 6, so Friday of next week is January 15.
+  email:
+    sender: orders@kiteschools.example
+    received_at: "2027-01-06T07:55:00"
+    subject: Copy paper for the district
+    body: |
+      Good morning,
+
+      Please send 60 cartons of 20 lb white letter copy paper on PO KS-3340.
+      It has to arrive by Friday of next week.
+
+      Kite Schools purchasing
+- id: ID09
+  tags: [relative_date]
+  expected: {outcome: new_order, customer_id: C07, po_number: SCC-4500, needed_by: 2027-01-12, lines: {NF-2811: 12}}
+  why: Sent in December 2026, so January 12 is in 2027.
+  email:
+    sender: manager@summitcopy.example
+    received_at: "2026-12-29T15:45:00"
+    subject: New year stock
+    body: |
+      Hi,
+
+      To start the year we would like 12 cartons of 28 lb white presentation paper, letter.
+      PO SCC-4500, needed by January 12.
+
+      Happy new year,
+      Ines
+- id: ID10
+  tags: [thread]
+  expected: {outcome: new_order, customer_id: C09, po_number: JB-118, needed_by: 2027-01-15, lines: {NF-2411R: 14}}
+  why: The newest message changes 10 cartons to 14. The order was not placed before.
+  email:
+    sender: elsa@juniperbooks.example
+    received_at: "2027-01-05T17:10:00"
+    subject: "Re: Re: Recycled paper"
+    body: |
+      Yes please, go ahead. Make it 14 cartons rather than 10. Our PO is JB-118.
+
+      Elsa
+
+      > On January 5, Northfold Sales wrote:
+      > Hi Elsa, we can do that by January 15. Shall I put the order through?
+      >
+      >> On January 4, Elsa wrote:
+      >> We would like 10 cartons of the 24 lb letter paper, the 30% recycled one,
+      >> by January 15 if you can.
+- id: ID11
+  tags: [price_mismatch]
+  expected: {outcome: new_order, customer_id: C01, po_number: "88251", needed_by: 2027-01-15, lines: {NF-2011: 20}, warning: true}
+  why: The email says $39.00 but the list price is $42.00. The order stands, with a warning for the approver.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-06T09:30:00"
+    subject: PO 88251
+    body: |
+      Hello,
+
+      PO 88251: 20 cartons 20 lb white letter at $39.00 per carton.
+      Due January 15.
+
+      Dana
+- id: ID12
+  tags: [change]
+  expected: {outcome: change_order, order_id: SO-1002, lines: {NF-2011: 100}}
+  why: Only the white letter line changes, from 80 to 100 cartons.
+  email:
+    sender: orders@kiteschools.example
+    received_at: "2027-01-05T10:20:00"
+    subject: Change to PO KS-3301
+    body: |
+      Hello,
+
+      On our open PO KS-3301, please raise the white 20 lb letter from 80 to 100 cartons.
+      The blue stays as it is, and so does the date.
+
+      Thank you
+- id: ID13
+  tags: [change]
+  expected: {outcome: change_order, order_id: SO-1005, needed_by: 2027-01-18}
+  why: Only the date changes.
+  email:
+    sender: purchasing@oakline.example
+    received_at: "2027-01-04T12:15:00"
+    subject: OAK-9017 delivery date
+    body: |
+      Hi team,
+
+      Our warehouse is being repainted. Please move OAK-9017 from January 11 to January 18.
+      Quantities are unchanged.
+
+      Oakline purchasing
+- id: ID14
+  tags: [needs_info]
+  expected: {outcome: needs_info}
+  why: There is no PO number.
+  email:
+    sender: office@tidewater.example
+    received_at: "2027-01-08T09:00:00"
+    subject: Paper please
+    body: |
+      Hi,
+
+      Could we get 6 cartons of 24 lb premium white letter by January 22?
+
+      Priya
+- id: ID15
+  tags: [needs_info]
+  expected: {outcome: needs_info}
+  why: 20 lb white paper is sold in letter, legal, ledger and A4. The size is missing.
+  email:
+    sender: supplies@pinecrest.example
+    received_at: "2027-01-07T11:35:00"
+    subject: PC-251
+    body: |
+      Hello,
+
+      PO PC-251. Ten cartons of your 20 lb white copy paper, by January 19 please.
+
+      Supplies desk, Pinecrest Clinic
+- id: ID16
+  tags: [not_an_order]
+  expected: {outcome: not_an_order}
+  why: A closing notice. Nothing is ordered or changed.
+  email:
+    sender: facilities@northgate.example
+    received_at: "2027-01-04T08:00:00"
+    subject: Campus closed January 18
+    body: |
+      To all suppliers,
+
+      Northgate College is closed on Monday, January 18 for the public holiday.
+      The mail room opens again on January 19 at 8 am.
+
+      Facilities office

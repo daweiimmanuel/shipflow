@@ -1,7 +1,7 @@
 # Synthetic tariff. id = zone * 100 + lane. liftgate_cents null means not offered.
 - {id: 101, carrier: Bluebird Parcel, mode: parcel, zone: 1, min_lb: 0, max_lb: 150, base_cents: 900, cents_per_lb: 34, transit_days: 1, liftgate_cents: null}
 - {id: 102, carrier: Bluebird Parcel, mode: parcel, zone: 1, min_lb: 151, max_lb: 600, base_cents: 1500, cents_per_lb: 29, transit_days: 1, liftgate_cents: null}
-- {id: 103, carrier: Bluebird Express, mode: parcel, zone: 1, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 67, transit_days: 1, liftgate_cents: null}
+- {id: 103, carrier: Kestrel Express, mode: parcel, zone: 1, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 67, transit_days: 1, liftgate_cents: null}
 - {id: 110, carrier: Redline Freight, mode: LTL, zone: 1, min_lb: 100, max_lb: 2000, base_cents: 11000, cents_per_lb: 14, transit_days: 1, liftgate_cents: 8500}
 - {id: 120, carrier: Crestway Lines, mode: LTL, zone: 1, min_lb: 100, max_lb: 2000, base_cents: 9500, cents_per_lb: 12, transit_days: 2, liftgate_cents: 7500}
 - {id: 130, carrier: Ironwood Freight, mode: LTL, zone: 1, min_lb: 100, max_lb: 2000, base_cents: 8000, cents_per_lb: 11, transit_days: 3, liftgate_cents: null}
@@ -14,9 +14,9 @@
 - {id: 140, carrier: Redline Freight, mode: FTL, zone: 1, min_lb: 10001, max_lb: 44000, base_cents: 142000, cents_per_lb: 0, transit_days: 1, liftgate_cents: null}
 - {id: 141, carrier: Longhaul Lines, mode: FTL, zone: 1, min_lb: 10001, max_lb: 44000, base_cents: 125000, cents_per_lb: 0, transit_days: 1, liftgate_cents: null}
 - {id: 142, carrier: Ironwood Freight, mode: FTL, zone: 1, min_lb: 10001, max_lb: 44000, base_cents: 113000, cents_per_lb: 0, transit_days: 2, liftgate_cents: null}
-- {id: 201, carrier: Bluebird Parcel, mode: parcel, zone: 2, min_lb: 0, max_lb: 150, base_cents: 900, cents_per_lb: 40, transit_days: 2, liftgate_cents: null}
-- {id: 202, carrier: Bluebird Parcel, mode: parcel, zone: 2, min_lb: 151, max_lb: 600, base_cents: 1500, cents_per_lb: 34, transit_days: 2, liftgate_cents: null}
-- {id: 203, carrier: Bluebird Express, mode: parcel, zone: 2, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 79, transit_days: 1, liftgate_cents: null}
+- {id: 201, carrier: Bluebird Parcel, mode: parcel, zone: 2, min_lb: 0, max_lb: 150, base_cents: 900, cents_per_lb: 40, transit_days: 3, liftgate_cents: null}
+- {id: 202, carrier: Bluebird Parcel, mode: parcel, zone: 2, min_lb: 151, max_lb: 600, base_cents: 1500, cents_per_lb: 34, transit_days: 3, liftgate_cents: null}
+- {id: 203, carrier: Kestrel Express, mode: parcel, zone: 2, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 79, transit_days: 1, liftgate_cents: null}
 - {id: 210, carrier: Redline Freight, mode: LTL, zone: 2, min_lb: 100, max_lb: 2000, base_cents: 11000, cents_per_lb: 16, transit_days: 2, liftgate_cents: 8500}
 - {id: 220, carrier: Crestway Lines, mode: LTL, zone: 2, min_lb: 100, max_lb: 2000, base_cents: 9500, cents_per_lb: 14, transit_days: 2, liftgate_cents: 7500}
 - {id: 230, carrier: Ironwood Freight, mode: LTL, zone: 2, min_lb: 100, max_lb: 2000, base_cents: 8000, cents_per_lb: 13, transit_days: 4, liftgate_cents: null}
@@ -31,7 +31,7 @@
 - {id: 242, carrier: Ironwood Freight, mode: FTL, zone: 2, min_lb: 10001, max_lb: 44000, base_cents: 141000, cents_per_lb: 0, transit_days: 3, liftgate_cents: null}
 - {id: 301, carrier: Bluebird Parcel, mode: parcel, zone: 3, min_lb: 0, max_lb: 150, base_cents: 900, cents_per_lb: 46, transit_days: 3, liftgate_cents: null}
 - {id: 302, carrier: Bluebird Parcel, mode: parcel, zone: 3, min_lb: 151, max_lb: 600, base_cents: 1500, cents_per_lb: 39, transit_days: 3, liftgate_cents: null}
-- {id: 303, carrier: Bluebird Express, mode: parcel, zone: 3, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 91, transit_days: 1, liftgate_cents: null}
+- {id: 303, carrier: Kestrel Express, mode: parcel, zone: 3, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 91, transit_days: 1, liftgate_cents: null}
 - {id: 310, carrier: Redline Freight, mode: LTL, zone: 3, min_lb: 100, max_lb: 2000, base_cents: 11000, cents_per_lb: 18, transit_days: 2, liftgate_cents: 8500}
 - {id: 320, carrier: Crestway Lines, mode: LTL, zone: 3, min_lb: 100, max_lb: 2000, base_cents: 9500, cents_per_lb: 16, transit_days: 3, liftgate_cents: 7500}
 - {id: 330, carrier: Ironwood Freight, mode: LTL, zone: 3, min_lb: 100, max_lb: 2000, base_cents: 8000, cents_per_lb: 15, transit_days: 5, liftgate_cents: null}
@@ -46,7 +46,7 @@
 - {id: 342, carrier: Ironwood Freight, mode: FTL, zone: 3, min_lb: 10001, max_lb: 44000, base_cents: 169000, cents_per_lb: 0, transit_days: 4, liftgate_cents: null}
 - {id: 401, carrier: Bluebird Parcel, mode: parcel, zone: 4, min_lb: 0, max_lb: 150, base_cents: 900, cents_per_lb: 52, transit_days: 4, liftgate_cents: null}
 - {id: 402, carrier: Bluebird Parcel, mode: parcel, zone: 4, min_lb: 151, max_lb: 600, base_cents: 1500, cents_per_lb: 44, transit_days: 4, liftgate_cents: null}
-- {id: 403, carrier: Bluebird Express, mode: parcel, zone: 4, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 103, transit_days: 2, liftgate_cents: null}
+- {id: 403, carrier: Kestrel Express, mode: parcel, zone: 4, min_lb: 0, max_lb: 600, base_cents: 2500, cents_per_lb: 103, transit_days: 2, liftgate_cents: null}
 - {id: 410, carrier: Redline Freight, mode: LTL, zone: 4, min_lb: 100, max_lb: 2000, base_cents: 11000, cents_per_lb: 20, transit_days: 3, liftgate_cents: 8500}
 - {id: 420, carrier: Crestway Lines, mode: LTL, zone: 4, min_lb: 100, max_lb: 2000, base_cents: 9500, cents_per_lb: 18, transit_days: 4, liftgate_cents: 7500}
 - {id: 430, carrier: Ironwood Freight, mode: LTL, zone: 4, min_lb: 100, max_lb: 2000, base_cents: 8000, cents_per_lb: 17, transit_days: 7, liftgate_cents: null}

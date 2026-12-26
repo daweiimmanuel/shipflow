@@ -1,0 +1,180 @@
+# Test split. Frozen after review. Prompts are never tuned on these.
+# `setup` is the order proposal the freight agent starts from.
+- id: FT01
+  tags: [cheapest]
+  setup: {outcome: new_order, customer_id: C07, po_number: "SCC-4601", needed_by: 2027-01-21, lines: {NF-2811: 60}}
+  expected: {rate_id: 331, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: 3,360 lb. Ironwood arrives January 15 and is cheapest.
+  email:
+    sender: manager@summitcopy.example
+    received_at: "2027-01-07T09:00:00"
+    subject: PO SCC-4601
+    body: |
+      PO SCC-4601, 60 cartons of 28 lb white letter, needed January 21.
+
+      Ines
+- id: FT02
+  tags: [deadline]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88601", needed_by: 2027-01-11, lines: {NF-2011: 100}}
+  expected: {rate_id: 221, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Ironwood arrives January 13. Redline and Crestway both make January 11, and Crestway is cheaper.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-06T09:00:00"
+    subject: PO 88601
+    body: |
+      PO 88601. 100 cartons of 20 lb white letter, on site by Monday, January 11.
+
+      Dana
+- id: FT03
+  tags: [liftgate, deadline]
+  setup: {outcome: new_order, customer_id: C02, po_number: "KS-3601", needed_by: 2027-01-13, lines: {NF-2011: 90}}
+  expected: {rate_id: 111, needs_liftgate: true, excluded_carriers: [], closed_weekdays: []}
+  why: With a liftgate and two days to go, only Redline is on time.
+  email:
+    sender: orders@kiteschools.example
+    received_at: "2027-01-11T08:00:00"
+    subject: PO KS-3601
+    body: |
+      Urgent: 90 cartons of 20 lb white letter, PO KS-3601, by January 13.
+- id: FT04
+  tags: [liftgate]
+  setup: {outcome: new_order, customer_id: C09, po_number: "JB-301", needed_by: 2027-01-20, lines: {NF-6511: 5}}
+  expected: {rate_id: 220, needs_liftgate: true, excluded_carriers: [], closed_weekdays: []}
+  why: A small order that would go by parcel, but parcel carriers offer no liftgate.
+  email:
+    sender: elsa@juniperbooks.example
+    received_at: "2027-01-06T13:00:00"
+    subject: PO JB-301
+    body: |
+      Hi, five cartons of 65 lb white cardstock on PO JB-301, by January 20.
+
+      Elsa
+- id: FT05
+  tags: [carrier_ban, late]
+  setup: {outcome: new_order, customer_id: C03, po_number: "ML-0951", needed_by: 2027-01-07, lines: {NF-2014: 300}}
+  expected: {rate_id: 341, needs_liftgate: false, excluded_carriers: [Redline Freight], closed_weekdays: []}
+  why: 19,200 lb. Only the banned Redline makes January 7. Longhaul and Crestway tie for next fastest and Longhaul is cheaper.
+  email:
+    sender: facilities@marlowlegal.example
+    received_at: "2027-01-04T10:00:00"
+    subject: PO ML-0951
+    body: |
+      PO ML-0951, 300 cartons of 20 lb white legal for the archive project, by January 7.
+
+      Tom Reyes
+- id: FT06
+  tags: [carrier_ban]
+  setup: {outcome: new_order, customer_id: C12, po_number: "CF-3201", needed_by: 2027-01-15, lines: {NF-1111: 2}}
+  expected: {rate_id: 420, needs_liftgate: false, excluded_carriers: [Bluebird Parcel], closed_weekdays: []}
+  why: Bluebird is cheapest but banned. Ironwood is too slow, so Crestway, which arrives January 15.
+  email:
+    sender: hugo@cedarfinch.example
+    received_at: "2027-01-08T10:00:00"
+    subject: PO CF-3201
+    body: |
+      Two cartons of 110 lb index stock on PO CF-3201, by January 15 please.
+
+      Hugo
+- id: FT07
+  tags: [closed_day]
+  setup: {outcome: new_order, customer_id: C04, po_number: "HP-801", needed_by: 2027-01-22, lines: {NF-8012: 20, NF-7012: 10}}
+  expected: {rate_id: 421, needs_liftgate: false, excluded_carriers: [], closed_weekdays: [Fri]}
+  why: Ironwood would arrive Friday January 22, when receiving is closed. Crestway arrives January 19.
+  email:
+    sender: jobs@harborprint.example
+    received_at: "2027-01-12T09:00:00"
+    subject: PO HP-801
+    body: |
+      HP-801: 20 cartons of 80 lb gloss text and 10 cartons of 70 lb uncoated text, both 12x18, by January 22.
+
+      Marcus
+- id: FT08
+  tags: [tie]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88602", needed_by: 2027-01-08, lines: {NF-2011: 8}}
+  expected: {rate_id: 220, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Bluebird and Crestway both cost $151.00. Crestway arrives a day earlier.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-04T09:30:00"
+    subject: PO 88602
+    body: |
+      PO 88602, eight cartons of 20 lb white letter by Friday, January 8.
+
+      Dana
+- id: FT09
+  tags: [weight_band]
+  setup: {outcome: new_order, customer_id: C05, po_number: "OAK-9301", needed_by: 2027-01-15, lines: {NF-2011: 400}}
+  expected: {rate_id: 142, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: At 20,000 lb both LTL and a full truck are possible. The Ironwood truck is cheaper.
+  email:
+    sender: purchasing@oakline.example
+    received_at: "2027-01-06T11:00:00"
+    subject: PO OAK-9301
+    body: |
+      Oakline PO OAK-9301: 400 cartons of 20 lb white letter. Required date 01/15/2027.
+- id: FT10
+  tags: [late]
+  setup: {outcome: new_order, customer_id: C08, po_number: "TW-301", needed_by: 2027-01-15, lines: {NF-2411: 50}}
+  expected: {rate_id: 411, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Nothing reaches zone 4 by January 15. Redline is the fastest.
+  email:
+    sender: office@tidewater.example
+    received_at: "2027-01-12T14:00:00"
+    subject: PO TW-301
+    body: |
+      PO TW-301, 50 cartons of 24 lb premium white letter. We need it by January 15.
+
+      Priya
+- id: FT11
+  tags: [irrelevant_note]
+  setup: {outcome: new_order, customer_id: C06, po_number: "PC-301", needed_by: 2027-01-15, lines: {NF-2011: 30}}
+  expected: {rate_id: 230, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: Who signs for the delivery does not limit the choice of carrier.
+  email:
+    sender: supplies@pinecrest.example
+    received_at: "2027-01-05T08:00:00"
+    subject: PO PC-301
+    body: |
+      PO PC-301: 30 cartons of 20 lb white letter by January 15.
+
+      Pinecrest supplies
+- id: FT12
+  tags: [liftgate, from_email]
+  setup: {outcome: new_order, customer_id: C08, po_number: "TW-302", needed_by: 2027-01-20, lines: {NF-2811: 25}}
+  expected: {rate_id: 420, needs_liftgate: true, excluded_carriers: [], closed_weekdays: []}
+  why: The request for a liftgate is in the email, not in the customer notes.
+  email:
+    sender: office@tidewater.example
+    received_at: "2027-01-05T16:00:00"
+    subject: PO TW-302
+    body: |
+      PO TW-302, 25 cartons of 28 lb white letter by January 20.
+      This goes to our storage unit, so please book a truck with a tail lift.
+
+      Priya
+- id: FT13
+  tags: [carrier_ban, from_email]
+  setup: {outcome: new_order, customer_id: C11, po_number: "NGC-1401", needed_by: 2027-01-15, lines: {NF-2011: 80}}
+  expected: {rate_id: 121, needs_liftgate: false, excluded_carriers: [Ironwood Freight], closed_weekdays: []}
+  why: The email rules out Ironwood. The gate code note is irrelevant.
+  email:
+    sender: purchasing@northgate.example
+    received_at: "2027-01-06T10:00:00"
+    subject: PO NGC-1401
+    body: |
+      Please supply 80 cartons of 20 lb white letter on PO NGC-1401 by January 15.
+      Ironwood Freight is no longer allowed on campus, so please send it with another carrier.
+- id: FT14
+  tags: [weight_band]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88603", needed_by: 2027-01-13, lines: {NF-2011: 500}}
+  expected: {rate_id: 242, needs_liftgate: false, excluded_carriers: [], closed_weekdays: []}
+  why: 25,000 lb is too heavy for LTL. The Ironwood truck is cheapest and arrives January 11.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-05T09:00:00"
+    subject: PO 88603
+    body: |
+      Big one: PO 88603, 500 cartons of 20 lb white letter by January 13.
+
+      Dana
