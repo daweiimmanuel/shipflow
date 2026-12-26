@@ -109,6 +109,7 @@ Penjagaan, berlapis:
 1. **Tidak ada alat** untuk menyetujui atau mengubah order.
 2. **Koneksi database MCP server** memakai SQLite authorizer yang hanya mengizinkan penambahan baris `proposals`. Menulis ke tabel lain gagal walaupun ada bug. Trigger database juga mencegah usulan lama ditimpa atau usulan baru dibuat langsung berstatus disetujui.
 3. **Alat bawaan** (Bash, Read, Write, WebFetch, dan lainnya) tidak diberikan ke orchestrator maupun agen. Orchestrator hanya punya alat delegasi.
+   Tiap agen mendapat proses MCP server sendiri yang hanya memuat alat perannya, karena Agent SDK tidak menyaring alat MCP per agen (terlihat saat diuji 26 Desember).
 4. **Validasi di server:** SKU dan customer harus ada, jumlah harus positif, dan tiap kutipan bukti harus benar-benar muncul di email (subjek atau isi) atau catatan pengiriman. Customer dan order harus cocok dengan domain email pengirim, jadi sebuah email tidak bisa mengubah order customer lain. Order yang sudah dikirim tidak bisa diubah.
 
 `quote_freight` menghitung berat, biaya, dan tanggal tiba dengan kode biasa. Tugas agen freight adalah bagian yang butuh penilaian: menerjemahkan catatan bebas ("no dock, driver needs a liftgate") menjadi syarat, lalu memilih. README menjelaskan pembagian ini, karena reviewer wajar bertanya mengapa freight butuh LLM.

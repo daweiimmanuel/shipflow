@@ -123,6 +123,7 @@ CREATE TABLE emails (
 CREATE TABLE runs (
   id TEXT PRIMARY KEY,
   email_id TEXT REFERENCES emails(id),
+  exception_id INTEGER REFERENCES exceptions(id),
   mode TEXT NOT NULL CHECK (mode IN ('live', 'replay')),
   prompt_version TEXT NOT NULL,
   model TEXT NOT NULL,

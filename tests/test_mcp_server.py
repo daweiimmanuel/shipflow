@@ -55,6 +55,15 @@ async def test_exact_tool_surface(client):
     assert not any(word in name for name in names for word in ("approve", "apply", "update", "delete"))
 
 
+@pytest.mark.parametrize("role, tools", [("intake", INTAKE_TOOLS), ("freight", FREIGHT_TOOLS)])
+async def test_each_role_gets_only_its_own_tools(erp_path, role, tools):
+    """The Agent SDK does not filter MCP tools per agent, so the server has to."""
+    async with Client(build_server(erp_path, "r1", role)) as c:
+        assert {t.name for t in (await c.list_tools()).tools} == set(tools)
+        other = "quote_freight" if role == "intake" else "propose_new_order"
+        assert (await c.call_tool(other, {})).is_error
+
+
 async def test_propose_new_order_creates_pending(client, erp):
     before = dump_erp(erp)
     result = await call(client, "propose_new_order", **VALID_ORDER)
@@ -159,7 +168,7 @@ async def test_other_outcomes(erp_path, erp):
 async def test_stdio_server_starts(erp_path):
     server = StdioServerParameters(
         command=sys.executable, args=["-m", "shipflow.mcp_server"],
-        env={**os.environ, "SHIPFLOW_DB": str(erp_path), "SHIPFLOW_RUN_ID": "r9"},
+        env={**os.environ, "SHIPFLOW_DB": str(erp_path), "SHIPFLOW_RUN_ID": "r9", "SHIPFLOW_ROLE": ""},
     )
     async with Client(server) as c:
         await call(c, "propose_new_order", **VALID_ORDER)
