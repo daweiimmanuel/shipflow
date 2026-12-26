@@ -1,6 +1,6 @@
 # ShipFlow: desain
 
-Status: menunggu persetujuan. Tanggal: 26 Desember 2026.
+Status: disetujui 26 Desember 2026.
 
 Tanda **[usulan]** berarti keputusan yang saya isi sendiri dan boleh dikoreksi. Yang tanpa tanda berasal dari permintaan atau pilihan Anda.
 
@@ -100,7 +100,7 @@ Server stdio terpisah, dibuat dengan paket `mcp` resmi, sehingga juga bisa dipak
 
 Penjagaan, berlapis:
 1. **Tidak ada alat** untuk menyetujui atau mengubah order.
-2. **Koneksi database MCP server** memakai SQLite authorizer yang hanya mengizinkan penambahan baris `proposals`. Menulis ke tabel lain gagal walaupun ada bug.
+2. **Koneksi database MCP server** memakai SQLite authorizer yang hanya mengizinkan penambahan baris `proposals`. Menulis ke tabel lain gagal walaupun ada bug. Trigger database juga mencegah usulan lama ditimpa atau usulan baru dibuat langsung berstatus disetujui.
 3. **Alat bawaan** (Bash, Read, Write, WebFetch, dan lainnya) tidak diberikan ke orchestrator maupun agen. Orchestrator hanya punya alat delegasi.
 4. **Validasi di server:** SKU dan customer harus ada, jumlah harus positif, dan tiap kutipan bukti harus benar-benar muncul di email.
 
