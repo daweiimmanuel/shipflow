@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from shipflow import agents, db
+from shipflow import agents, cli, db
 from shipflow.agents import RunResult
 from shipflow.evals import cases, report, runner
 
@@ -104,3 +104,17 @@ async def test_without_a_key_nothing_is_written(tmp_path, monkeypatch):
     with pytest.raises(agents.MissingKey):
         await evaluate(tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("broken, code", [({"ID01"}, 1), (set(), None)])
+def test_command_fails_when_nothing_was_scored(fake, tmp_path, monkeypatch, broken, code):
+    fake["broken"] = broken
+    original = runner.run_eval
+    monkeypatch.setattr(runner, "run_eval", lambda **kwargs: original(**kwargs, results=tmp_path))
+    command = ["eval", "--prompt", "v1", "--kind", "intake", "--limit", "1", "--max-cost", "3"]
+    if code is None:
+        cli.main(command)
+    else:
+        with pytest.raises(SystemExit) as stopped:
+            cli.main(command)
+        assert stopped.value.code == code

@@ -66,7 +66,10 @@ def evaluate(args) -> None:
         )
     except (agents.MissingKey, runner.SetupChanged) as error:
         sys.exit(str(error))
-    print(report.text(report.summarize(path)))
+    summary = report.summarize(path)
+    print(report.text(summary))
+    if not summary.kinds:
+        sys.exit(1)
 
 
 def main(argv: list[str] | None = None) -> None:
