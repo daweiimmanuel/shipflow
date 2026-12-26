@@ -168,7 +168,7 @@ def build_server(db_path: Path, run_id: str) -> MCPServer:
         """List every rate that fits the shipment and requirements, cheapest first.
 
         closed_weekdays are days the site cannot receive, as Mon, Tue, Wed, Thu or Fri.
-        Weight, cost and arrival date are already worked out. Do not recalculate them.
+        Weight, number of trucks, total cost and arrival date are already worked out. Do not recalculate them.
         """
         quote = proposals.quote_for(conn, proposal_id, needs_liftgate, excluded_carriers, closed_weekdays)
         options = [
@@ -177,6 +177,7 @@ def build_server(db_path: Path, run_id: str) -> MCPServer:
                 "carrier": o.carrier,
                 "mode": o.mode,
                 "cost_usd": f"{o.cost_cents / 100:.2f}",
+                "trucks": o.trucks,
                 "ship_date": o.ship_date.isoformat(),
                 "eta": o.eta.isoformat(),
                 "on_time": o.on_time,

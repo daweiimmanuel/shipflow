@@ -121,6 +121,8 @@ Masing-masing berisi `SKILL.md` dan folder `examples/` dengan minimal tiga pasan
 
 Aturan freight **[usulan]**: penuhi syarat wajib (liftgate, carrier terlarang, hari tutup penerimaan, tiba paling lambat pada tanggal diminta), lalu pilih yang termurah. Kalau sama, pilih yang tercepat. Kalau tidak ada yang tepat waktu, usulkan yang tercepat, lalu yang termurah, dan beri peringatan terlambat.
 
+Aturan truk: satu truk penuh (FTL) memuat paling banyak 44.000 lb atau 26 palet, mana yang tercapai lebih dulu. Order yang lebih besar dihitung memakai beberapa truk dari carrier yang sama, dengan biaya tarif dikali jumlah truk. Ini perkiraan jumlah truk, bukan rencana muat. Parcel dan LTL tidak dibagi.
+
 Aturan jumlah: order selalu dalam karton utuh. Rim yang tidak genap satu karton menjadi `needs_info`.
 
 ## 7. Layar
@@ -173,7 +175,7 @@ Repo belum punya dataset, jadi dibuat dari nol. Semuanya sintetis: nama fiktif d
 |---|---|---|
 | ERP | 12 customer, 20 produk, sekitar 60 baris tarif, 10 order | sama |
 | Email intake | 16 | 24 |
-| Kasus freight | 10 | 14 |
+| Kasus freight | 10 | 16 |
 | Awal sampai akhir | – | 6 |
 
 Variasi email: rapi, berantai dengan balasan, satuan campuran, kode barang customer, tanggal relatif, produk ambigu, perubahan order, bukan order, harga berbeda dari ERP, dan email yang menyuruh agen menyetujui sendiri (prompt injection).

@@ -178,3 +178,31 @@
       Big one: PO 88603, 500 cartons of 20 lb white letter by January 13.
 
       Dana
+- id: FT15
+  tags: [multi_truck, deadline]
+  setup: {outcome: new_order, customer_id: C01, po_number: "88604", needed_by: 2027-01-08, lines: {NF-2011: 1200}}
+  expected: {rate_id: 241, needs_liftgate: false, excluded_carriers: [], closed_weekdays: [], trucks: 2}
+  why: 60,000 lb needs two trucks. Ironwood arrives January 11, too late. Longhaul costs 2 x $1,550 and arrives January 8.
+  email:
+    sender: dana@brightpress.example
+    received_at: "2027-01-05T13:00:00"
+    subject: PO 88604
+    body: |
+      Our biggest order so far: 1,200 cartons of 20 lb white letter on PO 88604.
+      It all has to be here by Friday, January 8.
+
+      Dana
+- id: FT16
+  tags: [multi_truck, floor_space]
+  setup: {outcome: new_order, customer_id: C07, po_number: SCC-4702, needed_by: 2027-01-20, lines: {NF-6511: 840}}
+  expected: {rate_id: 342, needs_liftgate: false, excluded_carriers: [], closed_weekdays: [], trucks: 2}
+  why: 40,320 lb is within one truck's weight limit, but 28 pallets do not fit on a 26-pallet floor. Ironwood costs 2 x $1,690.
+  email:
+    sender: manager@summitcopy.example
+    received_at: "2027-01-05T09:30:00"
+    subject: PO SCC-4702
+    body: |
+      Hi, for the election print jobs we need 840 cartons of 65 lb white cardstock, letter.
+      PO SCC-4702, delivery by January 20.
+
+      Ines

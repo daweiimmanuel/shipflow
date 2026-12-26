@@ -12,10 +12,10 @@ def rates(erp):
     """Replace the tariff with one small, hand-checkable table."""
     erp.execute("DELETE FROM freight_rates")
 
-    def add(id, carrier="Alpha", zone=2, lo=0, hi=10000, base=5000, per_lb=10, transit=2, lift=7500):
+    def add(id, carrier="Alpha", zone=2, lo=0, hi=10000, base=5000, per_lb=10, transit=2, lift=7500, mode="LTL"):
         erp.execute(
-            "INSERT INTO freight_rates VALUES (?, ?, 'LTL', ?, ?, ?, ?, ?, ?, ?, 1)",
-            (id, carrier, zone, lo, hi, base, per_lb, transit, lift),
+            "INSERT INTO freight_rates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+            (id, carrier, mode, zone, lo, hi, base, per_lb, transit, lift),
         )
 
     return add
@@ -97,6 +97,30 @@ def test_no_rate_returns_empty_with_note(erp):
     q = ask(erp, zone=4, lines=[("NF-2011", 401)])  # 20,050 lb, no truckload in zone 4
     assert q.options == []
     assert "No rate covers 20,050 lb to zone 4" in q.note
+
+
+@pytest.mark.parametrize("sku, cartons, trucks", [
+    ("NF-2011", 880, 1),  # 44,000 lb, exactly one full truck
+    ("NF-2011", 881, 2),
+    ("NF-2011", 1761, 3),
+    ("NF-6511", 780, 1),  # 37,440 lb on 26 pallets, exactly one full floor
+    ("NF-6511", 781, 2),  # still under 44,000 lb, but a 27th pallet
+])
+def test_full_truckload_is_priced_per_truck(erp, rates, sku, cartons, trucks):
+    rates(1, mode="FTL", lo=10001, hi=44000, base=140000, per_lb=0, lift=None)
+    o = ask(erp, lines=[(sku, cartons)]).options[0]
+    assert (o.trucks, o.cost_cents) == (trucks, trucks * 140000)
+
+
+def test_part_pallets_of_different_products_share_a_pallet(erp, rates):
+    rates(1, mode="FTL", lo=10001, hi=44000, base=140000, per_lb=0, lift=None)
+    # 25.5 + 0.5 pallets
+    assert ask(erp, lines=[("NF-6511", 765), ("NF-1111", 15)]).options[0].trucks == 1
+
+
+def test_ltl_is_never_split_over_trucks(erp, rates):
+    rates(1, lo=10001, hi=20000)
+    assert ask(erp, lines=[("NF-2011", 401)]).options == []
 
 
 def test_note_says_when_requirements_removed_every_rate(erp, rates):

@@ -169,9 +169,10 @@ def _apply_change(conn, proposal, order_id) -> str:
 def _apply_freight(conn, proposal, order_id) -> str:
     payload = proposal.payload
     conn.execute(
-        """UPDATE orders SET freight_rate_id = ?, freight_cents = ?, liftgate = ?, eta = ?, version = version + 1
-           WHERE id = ?""",
-        (payload.rate_id, payload.cost_cents, payload.needs_liftgate, payload.eta.isoformat(), order_id),
+        """UPDATE orders SET freight_rate_id = ?, freight_cents = ?, freight_trucks = ?, liftgate = ?, eta = ?,
+                  version = version + 1 WHERE id = ?""",
+        (payload.rate_id, payload.cost_cents, payload.trucks, payload.needs_liftgate, payload.eta.isoformat(),
+         order_id),
     )
     return order_id
 

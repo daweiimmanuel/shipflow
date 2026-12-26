@@ -57,6 +57,7 @@ class Freight(BaseModel):
     excluded_carriers: list[str]
     closed_weekdays: list[str]
     cost_cents: int
+    trucks: int
     eta: date
     on_time: bool
     reason: str
@@ -191,6 +192,7 @@ def create_freight(
         excluded_carriers=excluded_carriers,
         closed_weekdays=closed_weekdays,
         cost_cents=option.cost_cents,
+        trucks=option.trucks,
         eta=option.eta,
         on_time=option.on_time,
         reason=reason,

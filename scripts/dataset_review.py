@@ -28,6 +28,8 @@ Aturan perusahaan yang dipakai:
 - Harga yang berbeda dari daftar harga tetap diproses, dengan peringatan untuk penyetuju.
 - Freight: termurah yang tiba tepat waktu. Kalau biayanya sama, pilih yang lebih cepat. Kalau semua terlambat,
   pilih yang tercepat, lalu yang termurah.
+- Truk penuh (FTL) memuat paling banyak 44.000 lb atau 26 palet. Order yang lebih besar memakai beberapa truk,
+  dan biayanya dikalikan jumlah truk. Parcel dan LTL tidak dibagi.
 - Barang dikirim satu hari kerja setelah email diterima. Akhir pekan dilewati.
 """
 
@@ -73,13 +75,13 @@ def freight_text(conn, order_id: int, freight: dict) -> list[str]:
         f"- Syarat: {'; '.join(needs) or 'tidak ada'}",
         f"- Berat {quote.weight_lb:,} lb, diminta {shipment.needed_by.strftime('%d-%m-%Y')}",
         "",
-        "| Pilihan | Carrier | Biaya | Tiba | Tepat waktu |",
-        "|---|---|---|---|---|",
+        "| Pilihan | Carrier | Truk | Biaya | Tiba | Tepat waktu |",
+        "|---|---|---|---|---|---|",
     ]
     for o in quote.options:
         mark = "**Jawaban**" if o.rate_id == freight["rate_id"] else ""
         out.append(
-            f"| {mark} | {o.carrier} ({o.mode}) | ${o.cost_cents / 100:,.2f} | {o.eta.strftime('%d-%m-%Y')} | "
+            f"| {mark} | {o.carrier} ({o.mode}) | {o.trucks if o.mode == 'FTL' else '-'} | ${o.cost_cents / 100:,.2f} | {o.eta.strftime('%d-%m-%Y')} | "
             f"{'ya' if o.on_time else 'tidak'} |"
         )
     return out

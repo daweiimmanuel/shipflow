@@ -154,3 +154,13 @@ def test_failure_while_applying_rolls_everything_back(erp, order):
         approve(erp, order)
     assert order_count(erp) == 10
     assert p.get(erp, order).status == "pending"
+
+
+def test_truck_count_reaches_the_order(erp):
+    parent = create_order(erp, cartons=1200)  # 60,000 lb
+    freight = create_freight(erp, parent, rate_id=241)
+    assert p.get(erp, freight).payload.trucks == 2
+    order_id = approve(erp, parent).order_id
+    approve(erp, freight)
+    order = erp.execute("SELECT freight_trucks, freight_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+    assert tuple(order) == (2, 310000)

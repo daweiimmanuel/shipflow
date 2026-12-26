@@ -50,6 +50,7 @@ CREATE TABLE orders (
   status TEXT NOT NULL DEFAULT 'confirmed',
   freight_rate_id INTEGER REFERENCES freight_rates(id),
   freight_cents INTEGER,
+  freight_trucks INTEGER,
   liftgate INTEGER,
   eta TEXT,
   version INTEGER NOT NULL DEFAULT 1,

@@ -13,7 +13,7 @@ ids = [c.id for c in ALL]
 
 def test_split_sizes():
     sizes = {(k, s): len(cases.load(k, s)) for k in ("intake", "freight") for s in ("dev", "test")}
-    assert sizes == {("intake", "dev"): 16, ("intake", "test"): 24, ("freight", "dev"): 10, ("freight", "test"): 14}
+    assert sizes == {("intake", "dev"): 16, ("intake", "test"): 24, ("freight", "dev"): 10, ("freight", "test"): 16}
     assert len(cases.load("e2e")) == 6
 
 
@@ -44,6 +44,8 @@ def test_expected_answer_is_valid_in_the_erp(erp, case):
         return
     quote = p.quote_for(erp, order_id, freight["needs_liftgate"], freight["excluded_carriers"], freight["closed_weekdays"])
     assert cases.policy_choice(quote) == freight["rate_id"]
+    chosen = next(o for o in quote.options if o.rate_id == freight["rate_id"])
+    assert chosen.trucks == freight.get("trucks", 1)
 
 
 def option(rate_id, cost, day, on_time):
