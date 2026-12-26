@@ -26,7 +26,8 @@ Ini proyek portfolio pribadi untuk lamaran Associate Applied AI di Anthropic. Pe
 ### Tidak dikerjakan
 - Hosting online, login, dan banyak pengguna.
 - Inbox sungguhan atau pengiriman email.
-- Lampiran PDF, invoice, stok, dan pelacakan kiriman.
+- Lampiran PDF, invoice, dan pelacakan kiriman. Stok tidak dimodelkan; hanya laporan produksi per order (bagian 15).
+- Pengiriman laut: port, jadwal kapal, dan jenis container. Kelangkaan dan congestion berlaku per zona tujuan.
 - Mengedit usulan di layar. Usulan yang salah ditolak dengan alasan.
 
 ### Dianggap gagal kalau
@@ -82,6 +83,11 @@ SQLite, satu berkas, bisa dibuat ulang dengan satu perintah. **[usulan]** Perusa
 | `orders`, `order_lines` | nomor PO, tanggal diminta, status, jumlah dalam karton, freight terpilih, versi |
 | `freight_rates` | carrier, moda (parcel, LTL, FTL), zona, rentang berat, tarif, hari transit, biaya liftgate |
 | `emails` | pengirim, subjek, isi, waktu diterima, status |
+| `shipments` | satu atau dua pengiriman per order: barang, tarif, biaya, truk, tanggal kirim dan tiba |
+| `disruptions` | kapasitas habis atau congestion, per zona, dengan carrier, moda, dan masa berlaku |
+| `production_updates` | jumlah yang sudah jadi dan tanggal sisanya selesai |
+| `exceptions` | order yang terdampak dan perlu ditangani |
+| `outbox` | pesan customer yang disetujui, tidak pernah dikirim |
 | `proposals` | jenis, isi, bukti, induk, versi dasar, status, alasan |
 | `audit_log` | siapa, kapan, sebelum, sesudah |
 
@@ -97,6 +103,7 @@ Server stdio terpisah, dibuat dengan paket `mcp` resmi, sehingga juga bisa dipak
 | `propose_new_order`, `propose_order_change`, `flag_needs_info`, `mark_not_an_order` | intake |
 | `get_proposal`, `get_order`, `get_customer_notes`, `quote_freight` | freight |
 | `propose_freight` | freight |
+| `get_exception`, `quote_fulfilment`, `propose_fulfilment`, `propose_delay_notice` | freight |
 
 Penjagaan, berlapis:
 1. **Tidak ada alat** untuk menyetujui atau mengubah order.
@@ -175,8 +182,9 @@ Repo belum punya dataset, jadi dibuat dari nol. Semuanya sintetis: nama fiktif d
 |---|---|---|
 | ERP | 12 customer, 20 produk, sekitar 60 baris tarif, 10 order | sama |
 | Email intake | 16 | 24 |
-| Kasus freight | 10 | 16 |
-| Awal sampai akhir | – | 6 |
+| Kasus freight | 11 | 18 |
+| Gangguan pengiriman | 3 | 6 |
+| Awal sampai akhir | – | 9 |
 
 Variasi email: rapi, berantai dengan balasan, satuan campuran, kode barang customer, tanggal relatif, produk ambigu, perubahan order, bukan order, harga berbeda dari ERP, dan email yang menyuruh agen menyetujui sendiri (prompt injection).
 
@@ -227,3 +235,32 @@ Berbahasa Inggris, karena pembacanya reviewer Anthropic. Urutannya: satu kalimat
 ## 14. Diserahkan ke pelaksana
 
 Struktur modul, nama fungsi, detail skema, isi prompt, dan komponen HTML, selama perilaku di atas terpenuhi.
+
+## 15. Gangguan pengiriman (ditambahkan 26 Desember, diminta pengguna)
+
+Tiga kemampuan baru: spot rate saat kapasitas terbatas, pengiriman partial, dan peringatan ke customer saat estimasi berubah. Jumlah agen dan Skill tidak berubah. Agen freight menangani ketiganya, dan Skill `select-freight` memuat aturannya.
+
+### 15.1 Spot rate
+
+- Tarif punya jenis `firm` atau `spot`. Spot punya masa berlaku, dihitung terhadap tanggal kirim.
+- Gangguan `capacity` membuat tarif firm yang cocok (zona, carrier, moda) tidak tersedia untuk tanggal kirim dalam masa berlakunya.
+- Urutan memilih **[usulan]**: firm termurah yang tepat waktu; kalau tidak ada, spot termurah yang tepat waktu; kalau semua terlambat, yang tercepat, lalu yang termurah. Firm didahulukan walaupun spot kebetulan lebih murah, karena kontrak firm punya komitmen volume.
+- Usulan spot mencatat biaya firm pembanding, sehingga penyetuju melihat selisihnya.
+
+### 15.2 Pengiriman partial
+
+- Pemicunya laporan produksi: berapa karton yang sudah jadi dan kapan sisanya selesai.
+- Pilihannya `wait` (tunggu, kirim lengkap) atau `split` (kirim yang sudah jadi, sisanya menyusul). Paling banyak dua pengiriman.
+- Aturan **[usulan]**: kalau order lengkap masih bisa tiba tepat waktu, tunggu. Kalau tidak, kirim sebagian, kecuali catatan customer hanya menerima kiriman lengkap.
+- Split atau keterlambatan wajib disertai draf pesan ke customer. Customer diberi tahu dan boleh memilih menunggu; ShipFlow tidak memproses jawabannya secara khusus.
+
+### 15.3 Congestion
+
+- Gangguan `congestion` menambah hari transit untuk kiriman yang perjalanannya bersinggungan dengan masa berlakunya. Kuotasi baru langsung memperhitungkannya.
+- Untuk kiriman yang sudah terjadwal, kode menghitung ulang tanggal tiba dan membuka `exception` kalau mundur. Agen tidak mencari sendiri order yang terdampak.
+- Agen menulis pesan: nomor PO, tanggal baru, sebab, dan apakah masih tepat waktu. Server menghitung tanggalnya dan menolak pesan yang tidak memuat nomor PO dan tanggal itu.
+
+### 15.4 Yang tetap berlaku
+
+- Agen hanya mengusulkan. Pesan customer masuk `outbox` setelah disetujui dan diberi label "not sent".
+- Saat disetujui, biaya dan tanggal dihitung ulang. Kalau berbeda dari usulan, misalnya karena ada gangguan baru, usulan menjadi `stale`.
