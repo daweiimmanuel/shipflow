@@ -5,6 +5,7 @@ Untuk sesi yang melanjutkan proyek ini. Hapus berkas ini di Tugas 12, sebelum re
 - Rancangan: `docs/superpowers/specs/2026-12-26-shipflow-design.md`. Rencana: `docs/superpowers/plans/2026-12-26-shipflow.md`, dikerjakan langsung di sesi (superpowers:executing-plans).
 - Pengguna berbahasa Indonesia dan ingin bahasa yang sederhana. Tenggat lamaran 3 Januari 2027.
 - Tugas 1 sampai 7 selesai, kecuali uji langsung pertama di Tugas 7. Program evaluasi Tugas 8 selesai, biayanya belum diukur. Layar Review (Tugas 10) selesai, kecuali tes browser untuk `shipflow demo` yang menunggu Tugas 9.
+- Model: `claude-sonnet-5-6` untuk semua agen dan semua versi prompt, dipilih pengguna.
 - Langkah berikutnya: `uv run shipflow eval --prompt v2 --limit 1 --max-cost 3`. Laporkan biayanya, lalu BERHENTI. Evaluasi penuh hanya jalan setelah pengguna menyetujui biayanya.
 - Soal ujian sudah disetujui pengguna dan dibekukan (`evals/cases/FROZEN.sha256`).
 - Hanya data sintetis. API key hanya dari `ANTHROPIC_API_KEY`: jangan ditampilkan, ditulis ke berkas, atau diminta lewat chat.
@@ -70,3 +71,4 @@ Task 10: Ruling: freight is reviewed on its order's page and counts as one queue
 Task 10: Ruling: "Compare options" table added to freight, so the approver sees what was not chosen — cost if wrong: delete one block.
 Task 10 remaining: tests/e2e/test_review_browser.py runs `shipflow demo`, which Task 9 creates; write it then. Nav has only Review until Task 11 adds Orders and Evals.
 User chose option B for the key (env variable in environment "shipflow", new session), then asked to continue with the screen here.
+Model: user chose claude-sonnet-5-6 for all agents and all prompt versions ("Pakai Sonnet saja"). It is the default now, no SHIPFLOW_MODEL needed. Do not measure or evaluate with another model.

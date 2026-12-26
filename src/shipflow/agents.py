@@ -32,7 +32,7 @@ from shipflow import db
 from shipflow.mcp_server import FREIGHT_TOOLS, INTAKE_TOOLS
 from shipflow.seed import ROOT
 
-DEFAULT_MODEL = os.environ.get("SHIPFLOW_MODEL", "claude-opus-5-6")
+DEFAULT_MODEL = os.environ.get("SHIPFLOW_MODEL", "claude-sonnet-5-6")
 EFFORT = "medium"
 MAX_COST_PER_RUN_USD = 1.0
 PREFIX = "mcp__erp__"

@@ -129,3 +129,8 @@ async def test_run_exception_and_freight_name_their_subject(erp, erp_path, monke
     proposal = create_order(erp, run_id="setup")
     await agents.run_freight(erp_path, proposal, "v2", model=MODEL)
     assert f"proposal {proposal}" in seen["prompt"]
+
+
+def test_every_agent_uses_the_default_model(erp_path):
+    options = agents.build_options(erp_path, "r1", "v2", agents.DEFAULT_MODEL)
+    assert {options.model, *(agent.model for agent in options.agents.values())} == {"claude-sonnet-5-6"}

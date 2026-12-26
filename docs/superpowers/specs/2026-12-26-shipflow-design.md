@@ -116,7 +116,7 @@ Penjagaan, berlapis:
 
 ## 6. Agen dan Skill
 
-- **Model [usulan]:** `claude-opus-5-6` untuk ketiganya, bisa diganti lewat satu pengaturan.
+- **Model:** `claude-sonnet-5-6` untuk ketiganya (dipilih pengguna), bisa diganti lewat satu pengaturan.
 - **Batas:** jumlah giliran dan biaya maksimum per run, dan agen tidak bisa memanggil agen lain.
 - **Prompt** disimpan per versi di `prompts/v1`, `v2`, `v3`.
 
