@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from shipflow import proposals
+from shipflow import exceptions, proposals
 from shipflow.proposals import Proposal, ProposalError
 
 _KEYS = {"customers": "id", "products": "sku", "orders": "id", "freight_rates": "id"}
@@ -49,8 +49,12 @@ def approve(conn: sqlite3.Connection, proposal_id: int, actor: str = "operator")
             order_id, version = _audited(conn, proposal, actor, proposal.payload.order_id, _apply_change)
         elif proposal.kind == "freight":
             order_id, version = _audited(conn, proposal, actor, parent["applied_order_id"], _apply_freight)
+        elif proposal.kind == "fulfilment":
+            order_id, version = _audited(conn, proposal, actor, proposal.payload.order_id, _apply_fulfilment)
+        elif proposal.kind == "delay_notice":
+            order_id, version = _audited(conn, proposal, actor, proposal.payload.order_id, _apply_delay)
         _decide(conn, proposal, actor, "approved", "", order_id, version)
-        if proposal.kind != "freight":
+        if proposal.email_id and proposal.kind != "freight":
             _mark_email_handled(conn, proposal, actor)
         return Decision("approved", order_id)
 
@@ -93,8 +97,10 @@ def _stale_rows(conn, proposal: Proposal, parent: sqlite3.Row | None) -> list[st
         row = conn.execute(f"SELECT version FROM {table} WHERE {_KEYS[table]} = ?", (key,)).fetchone()
         if row is None or row["version"] != version:
             stale.append(name)
-    if proposal.kind == "freight" and not stale and _quote_moved(conn, proposal):
-        stale.append(f"freight_rates:{proposal.payload.rate_id}")
+    if not stale and proposal.kind in ("freight", "fulfilment"):
+        stale += _moved_rates(conn, proposal)
+    if not stale and proposal.kind == "delay_notice":
+        stale += _moved_shipment(conn, proposal.payload)
     if proposal.kind == "new_order":
         existing = proposals.find_order_by_po(conn, proposal.payload.customer_id, proposal.payload.po_number)
         if existing:
@@ -102,12 +108,37 @@ def _stale_rows(conn, proposal: Proposal, parent: sqlite3.Row | None) -> list[st
     return stale
 
 
-def _quote_moved(conn, proposal: Proposal) -> bool:
-    """A new disruption changes no row this proposal read, so price the choice again."""
+def _moved_rates(conn, proposal: Proposal) -> list[str]:
+    """A new disruption or production report changes no row this proposal read, so price the choice again."""
     p = proposal.payload
-    quote = proposals.quote_for(conn, proposal.parent_id, p.needs_liftgate, p.excluded_carriers, p.closed_weekdays)
-    now = next((o for o in quote.options if o.rate_id == p.rate_id), None)
-    return now is None or (now.cost_cents, now.eta, now.trucks) != (p.cost_cents, p.eta, p.trucks)
+    needs = (p.needs_liftgate, p.excluded_carriers, p.closed_weekdays)
+    if proposal.kind == "freight":
+        chosen = [(proposals.quote_for(conn, proposal.parent_id, *needs), p)]
+    else:
+        newer = conn.execute(
+            """SELECT max(u.id) FROM production_updates u, exceptions e
+               WHERE e.id = ? AND u.order_id = e.order_id
+               AND u.id > CAST(replace(e.source, 'production_updates:', '') AS INTEGER)""",
+            (proposal.exception_id,),
+        ).fetchone()[0]
+        if newer:
+            return [f"production_updates:{newer}"]
+        quotes = proposals.quote_fulfilment(conn, proposal.exception_id, *needs)
+        keys = ["complete"] if p.plan == "wait" else ["ready", "rest"]
+        chosen = [(quotes[key], shipment) for key, shipment in zip(keys, p.shipments)]
+    moved = []
+    for quote, choice in chosen:
+        now = next((o for o in quote.options if o.rate_id == choice.rate_id), None)
+        if now is None or (now.cost_cents, now.eta, now.trucks) != (choice.cost_cents, choice.eta, choice.trucks):
+            moved.append(f"freight_rates:{choice.rate_id}")
+    return moved
+
+
+def _moved_shipment(conn, notice: proposals.DelayNotice) -> list[str]:
+    shipment = conn.execute("SELECT * FROM shipments WHERE id = ?", (notice.shipment_id,)).fetchone()
+    if shipment is None or exceptions.shipment_eta(conn, shipment) != notice.new_eta:
+        return [f"shipments:{notice.shipment_id}"]
+    return []
 
 
 def _decide(conn, proposal, actor, status, reason, order_id=None, version=None, stale=()) -> None:
@@ -130,7 +161,8 @@ def _decide(conn, proposal, actor, status, reason, order_id=None, version=None, 
 
 def _snapshot(conn, order_id: str) -> dict:
     order = dict(conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone())
-    return order | {"lines": proposals.order_lines(conn, order_id)}
+    shipments = conn.execute("SELECT * FROM shipments WHERE order_id = ? ORDER BY seq", (order_id,))
+    return order | {"lines": proposals.order_lines(conn, order_id), "shipments": [dict(s) for s in shipments]}
 
 
 def _audited(conn, proposal, actor, order_id, apply) -> tuple[str, int]:
@@ -177,14 +209,50 @@ def _apply_change(conn, proposal, order_id) -> str:
 
 
 def _apply_freight(conn, proposal, order_id) -> str:
-    payload = proposal.payload
-    conn.execute(
-        """UPDATE orders SET freight_rate_id = ?, freight_cents = ?, freight_trucks = ?, liftgate = ?, eta = ?,
-                  version = version + 1 WHERE id = ?""",
-        (payload.rate_id, payload.cost_cents, payload.trucks, payload.needs_liftgate, payload.eta.isoformat(),
-         order_id),
-    )
+    shipment = proposals.shipment_for(conn, proposal.parent_id)
+    choice = proposal.payload
+    _set_shipments(conn, order_id, choice, [(dict(shipment.lines), choice.ship_date, choice)])
     return order_id
+
+
+def _apply_fulfilment(conn, proposal, order_id) -> str:
+    plan = proposal.payload
+    _set_shipments(
+        conn, order_id, plan, [({line.sku: line.cartons for line in s.lines}, s.ship_date, s) for s in plan.shipments]
+    )
+    if plan.message:
+        _queue_message(conn, proposal, order_id)
+    return order_id
+
+
+def _apply_delay(conn, proposal, order_id) -> str:
+    notice = proposal.payload
+    conn.execute("UPDATE shipments SET eta = ? WHERE id = ?", (notice.new_eta.isoformat(), notice.shipment_id))
+    conn.execute("UPDATE orders SET version = version + 1 WHERE id = ?", (order_id,))
+    _queue_message(conn, proposal, order_id)
+    return order_id
+
+
+def _set_shipments(conn, order_id: str, needs, shipments) -> None:
+    """Replace the delivery plan of an order."""
+    conn.execute("DELETE FROM shipments WHERE order_id = ?", (order_id,))
+    for seq, (lines, ship_date, choice) in enumerate(shipments, start=1):
+        conn.execute(
+            """INSERT INTO shipments (order_id, seq, lines, rate_id, cost_cents, trucks, liftgate, closed_weekdays,
+                                      ship_date, eta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (order_id, seq, json.dumps(lines), choice.rate_id, choice.cost_cents, choice.trucks, needs.needs_liftgate,
+             json.dumps(needs.closed_weekdays), ship_date.isoformat(), choice.eta.isoformat()),
+        )
+    conn.execute("UPDATE orders SET version = version + 1 WHERE id = ?", (order_id,))
+
+
+def _queue_message(conn, proposal, order_id: str) -> None:
+    message = proposal.payload.message
+    conn.execute(
+        """INSERT INTO outbox (proposal_id, order_id, recipient, subject, body)
+           SELECT ?, o.id, c.contact_email, ?, ? FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = ?""",
+        (proposal.id, message.subject, message.body, order_id),
+    )
 
 
 def _mark_email_handled(conn, proposal, actor) -> None:

@@ -8,7 +8,8 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from shipflow import freight
+from shipflow import exceptions, freight
+from shipflow.exceptions import DeliveryException
 
 
 class ProposalError(ValueError):
@@ -60,9 +61,52 @@ class Freight(BaseModel):
     trucks: int
     rate_type: str
     firm_cents: int | None
+    ship_date: date
     eta: date
     on_time: bool
     reason: str
+
+
+class Message(BaseModel):
+    """A draft for the customer. Approval puts it in the outbox; nothing sends it."""
+
+    subject: str
+    body: str
+
+
+class PlannedShipment(BaseModel):
+    lines: list[Line]
+    rate_id: int
+    cost_cents: int
+    trucks: int
+    rate_type: str
+    firm_cents: int | None
+    ship_date: date
+    eta: date
+    on_time: bool
+
+
+class Fulfilment(BaseModel):
+    """How to deliver an order that production could only finish in part."""
+
+    order_id: str
+    plan: str
+    shipments: list[PlannedShipment]
+    needs_liftgate: bool
+    excluded_carriers: list[str]
+    closed_weekdays: list[str]
+    complete_only: bool
+    reason: str
+    message: Message | None = None
+
+
+class DelayNotice(BaseModel):
+    order_id: str
+    shipment_id: int
+    old_eta: date
+    new_eta: date
+    on_time: bool
+    message: Message
 
 
 PAYLOADS: dict[str, type[BaseModel]] = {
@@ -71,6 +115,8 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "needs_info": NeedsInfo,
     "not_an_order": NotAnOrder,
     "freight": Freight,
+    "fulfilment": Fulfilment,
+    "delay_notice": DelayNotice,
 }
 KINDS = tuple(PAYLOADS)
 ORDER_KINDS = ("new_order", "change_order")
@@ -80,8 +126,9 @@ ORDER_KINDS = ("new_order", "change_order")
 class Proposal:
     id: int
     run_id: str
-    email_id: str
+    email_id: str | None
     parent_id: int | None
+    exception_id: int | None
     kind: str
     payload: BaseModel
     evidence: list[Evidence]
@@ -115,6 +162,7 @@ def get(conn: sqlite3.Connection, proposal_id: int) -> Proposal:
         run_id=row["run_id"],
         email_id=row["email_id"],
         parent_id=row["parent_id"],
+        exception_id=row["exception_id"],
         kind=row["kind"],
         payload=PAYLOADS[row["kind"]].model_validate_json(row["payload"]),
         evidence=[Evidence(**e) for e in json.loads(row["evidence"])],
@@ -169,20 +217,11 @@ def create_freight(
         if get(conn, row["id"]).status in ("pending", "approved"):
             raise ProposalError(f"Proposal {parent_id} already has a freight proposal ({row['id']}).")
 
-    option = next((o for o in quote.options if o.rate_id == rate_id), None)
-    if option is None:
-        valid = ", ".join(str(o.rate_id) for o in quote.options) or "none"
-        raise ProposalError(f"Rate {rate_id} does not fit this shipment and its requirements. Valid rates: {valid}.")
+    option = _pick(quote, rate_id)
 
-    required = [
-        name
-        for name, value in [
-            ("needs_liftgate", needs_liftgate),
-            ("excluded_carriers", excluded_carriers),
-            ("closed_weekdays", closed_weekdays),
-        ]
-        if value
-    ]
+    required = _requirements(
+        needs_liftgate=needs_liftgate, excluded_carriers=excluded_carriers, closed_weekdays=closed_weekdays
+    )
     shipment = shipment_for(conn, parent_id)
     text = _email_text(_row(conn, "emails", "id", parent.email_id, "email"))
     _check_evidence(
@@ -197,6 +236,7 @@ def create_freight(
         trucks=option.trucks,
         rate_type=option.rate_type,
         firm_cents=option.firm_cents,
+        ship_date=option.ship_date,
         eta=option.eta,
         on_time=option.on_time,
         reason=reason,
@@ -209,6 +249,144 @@ def create_freight(
     for sku, _ in shipment.lines:
         versions[f"products:{sku}"] = _row(conn, "products", "sku", sku, "SKU")["version"]
     return _store(conn, run_id, parent.email_id, parent_id, "freight", payload, evidence, versions)
+
+
+def create_fulfilment(
+    conn: sqlite3.Connection,
+    *,
+    run_id: str,
+    exception_id: int,
+    plan: str,
+    rate_ids: list[int],
+    needs_liftgate: bool,
+    excluded_carriers: list[str],
+    closed_weekdays: list[str],
+    complete_only: bool,
+    reason: str,
+    evidence: list[Evidence],
+    message: Message | None,
+) -> int:
+    """Wait for the whole order (one rate), or split it into what is ready and the rest (two rates)."""
+    exception = _open_exception(conn, run_id, exception_id, "shortage")
+    if plan not in ("wait", "split"):
+        raise ProposalError("plan must be wait or split.")
+    if complete_only and plan == "split":
+        raise ProposalError("complete_only means the customer takes no part deliveries, so the plan must be wait.")
+    order = _row(conn, "orders", "id", exception.order_id, "order")
+    customer = _row(conn, "customers", "id", order["customer_id"], "customer")
+    needs = dict(needs_liftgate=needs_liftgate, excluded_carriers=excluded_carriers, closed_weekdays=closed_weekdays)
+    _check_evidence(
+        evidence, _requirements(**needs, complete_only=complete_only), customer["delivery_notes"], "the delivery notes"
+    )
+
+    parts = _parts(conn, exception)
+    keys = ["complete"] if plan == "wait" else ["ready", "rest"]
+    if plan == "split" and "ready" not in parts:
+        raise ProposalError("Nothing is ready yet, so the order cannot be split.")
+    if len(rate_ids) != len(keys):
+        raise ProposalError(f"The plan {plan} needs {len(keys)} rate id(s): {', '.join(keys)}.")
+    quotes = quote_fulfilment(conn, exception_id, **needs)
+    shipments = []
+    for key, rate_id in zip(keys, rate_ids):
+        option = _pick(quotes[key], rate_id)
+        lines = [Line(sku=sku, cartons=cartons) for sku, cartons in parts[key][0].items()]
+        shipments.append(
+            PlannedShipment(
+                lines=lines, rate_id=rate_id, cost_cents=option.cost_cents, trucks=option.trucks,
+                rate_type=option.rate_type, firm_cents=option.firm_cents, ship_date=option.ship_date,
+                eta=option.eta, on_time=option.on_time,
+            )
+        )
+    if message:
+        _check_message(message, order["po_number"], [s.eta for s in shipments])
+    elif plan == "split" or not all(s.on_time for s in shipments):
+        raise ProposalError("Add a message: the customer must hear about a split or late delivery.")
+
+    versions = _order_versions(conn, order, customer, rate_ids)
+    payload = Fulfilment(
+        order_id=order["id"], plan=plan, shipments=shipments, **needs, complete_only=complete_only, reason=reason,
+        message=message,
+    )
+    return _store(conn, run_id, None, None, "fulfilment", payload, evidence, versions, exception_id)
+
+
+def create_delay_notice(conn: sqlite3.Connection, *, run_id: str, exception_id: int, message: Message) -> int:
+    """The new date was worked out when the exception was opened. The agent only writes the message."""
+    exception = _open_exception(conn, run_id, exception_id, "delay")
+    order = _row(conn, "orders", "id", exception.order_id, "order")
+    customer = _row(conn, "customers", "id", order["customer_id"], "customer")
+    details = exception.details
+    new_eta = date.fromisoformat(details["new_eta"])
+    _check_message(message, order["po_number"], [new_eta])
+    payload = DelayNotice(
+        order_id=order["id"], shipment_id=details["shipment_id"], old_eta=details["old_eta"], new_eta=new_eta,
+        on_time=details["new_eta"] <= order["needed_by"], message=message,
+    )
+    versions = _order_versions(conn, order, customer, [])
+    return _store(conn, run_id, None, None, "delay_notice", payload, [], versions, exception_id)
+
+
+def quote_fulfilment(
+    conn: sqlite3.Connection,
+    exception_id: int,
+    needs_liftgate: bool,
+    excluded_carriers: list[str],
+    closed_weekdays: list[str],
+) -> dict[str, freight.Quote]:
+    """Quotes for the complete order, for what is ready now, and for the rest."""
+    exception = _exception(conn, exception_id, "shortage")
+    order = _row(conn, "orders", "id", exception.order_id, "order")
+    zone = _row(conn, "customers", "id", order["customer_id"], "customer")["zone"]
+    return {
+        key: _quote(
+            conn, zone=zone, lines=list(lines.items()), received=available,
+            needed_by=date.fromisoformat(order["needed_by"]), needs_liftgate=needs_liftgate,
+            excluded_carriers=excluded_carriers, closed_weekdays=closed_weekdays,
+        )
+        for key, (lines, available) in _parts(conn, exception).items()
+    }
+
+
+def _parts(conn, exception: DeliveryException) -> dict[str, tuple[dict[str, int], date]]:
+    """Cartons in each possible shipment, and the day they are available."""
+    lines = order_lines(conn, exception.order_id)
+    ready = {sku: min(n, exception.details["ready"].get(sku, 0)) for sku, n in lines.items()}
+    rest = {sku: n - ready[sku] for sku, n in lines.items()}
+    now = date.fromisoformat(exception.details["reported_on"])
+    later = date.fromisoformat(exception.details["rest_ready_on"])
+    parts = {"complete": (lines, later)}
+    if any(ready.values()) and any(rest.values()):
+        parts["ready"] = ({sku: n for sku, n in ready.items() if n}, now)
+        parts["rest"] = ({sku: n for sku, n in rest.items() if n}, later)
+    return parts
+
+
+def _exception(conn, exception_id: int, kind: str) -> DeliveryException:
+    exception = exceptions.get(conn, exception_id)
+    if exception is None:
+        raise ProposalError(f"Unknown exception {exception_id}.")
+    if exception.kind != kind:
+        raise ProposalError(f"Exception {exception_id} is a {exception.kind}, not a {kind}.")
+    return exception
+
+
+def _open_exception(conn, run_id: str, exception_id: int, kind: str) -> DeliveryException:
+    exception = _exception(conn, exception_id, kind)
+    for row in conn.execute("SELECT id FROM proposals WHERE exception_id = ?", (exception_id,)):
+        if get(conn, row["id"]).status in ("pending", "approved"):
+            raise ProposalError(f"Exception {exception_id} is already covered by proposal {row['id']}.")
+    if conn.execute("SELECT 1 FROM proposals WHERE run_id = ?", (run_id,)).fetchone():
+        raise ProposalError("This run already recorded a proposal. Do not submit another one.")
+    return exception
+
+
+def _order_versions(conn, order, customer, rate_ids: list[int]) -> dict[str, int]:
+    versions = {f"orders:{order['id']}": order["version"], f"customers:{customer['id']}": customer["version"]}
+    for rate_id in rate_ids:
+        versions[f"freight_rates:{rate_id}"] = _row(conn, "freight_rates", "id", rate_id, "rate")["version"]
+    for sku in order_lines(conn, order["id"]):
+        versions[f"products:{sku}"] = _row(conn, "products", "sku", sku, "SKU")["version"]
+    return versions
 
 
 def shipment_for(conn: sqlite3.Connection, proposal_id: int) -> Shipment:
@@ -242,19 +420,31 @@ def quote_for(
     closed_weekdays: list[str],
 ) -> freight.Quote:
     shipment = shipment_for(conn, proposal_id)
+    return _quote(
+        conn,
+        zone=shipment.customer["zone"],
+        lines=shipment.lines,
+        received=shipment.received,
+        needed_by=shipment.needed_by,
+        needs_liftgate=needs_liftgate,
+        excluded_carriers=excluded_carriers,
+        closed_weekdays=closed_weekdays,
+    )
+
+
+def _quote(conn, **shipment) -> freight.Quote:
     try:
-        return freight.quote(
-            conn,
-            zone=shipment.customer["zone"],
-            lines=shipment.lines,
-            received=shipment.received,
-            needed_by=shipment.needed_by,
-            needs_liftgate=needs_liftgate,
-            excluded_carriers=excluded_carriers,
-            closed_weekdays=closed_weekdays,
-        )
+        return freight.quote(conn, **shipment)
     except ValueError as error:
         raise ProposalError(str(error)) from error
+
+
+def _pick(quote: freight.Quote, rate_id: int) -> freight.Option:
+    option = next((o for o in quote.options if o.rate_id == rate_id), None)
+    if option is None:
+        valid = ", ".join(str(o.rate_id) for o in quote.options) or "none"
+        raise ProposalError(f"Rate {rate_id} does not fit this shipment and its requirements. Valid rates: {valid}.")
+    return option
 
 
 def order_lines(conn: sqlite3.Connection, order_id: str) -> dict[str, int]:
@@ -362,6 +552,19 @@ def _email_text(email: sqlite3.Row) -> str:
     return f"{email['subject']}\n{email['body']}"
 
 
+def _requirements(**values) -> list[str]:
+    """Delivery requirements in use. Each one needs evidence."""
+    return [name for name, value in values.items() if value]
+
+
+def _check_message(message: Message, po_number: str, dates: list[date]) -> None:
+    text = f"{message.subject}\n{message.body}"
+    wanted = {po_number: re.escape(po_number)} | {f"{d:%B} {d.day}": rf"{d:%B} {d.day}(?!\d)|{d.isoformat()}" for d in dates}
+    missing = [name for name, pattern in wanted.items() if not re.search(pattern, text, re.IGNORECASE)]
+    if missing:
+        raise ProposalError(f"The message to the customer must mention: {', '.join(missing)}.")
+
+
 def _check_evidence(evidence: list[Evidence], required: list[str], source: str, label: str) -> None:
     given = {e.field for e in evidence}
     missing = [name for name in required if name not in given]
@@ -374,11 +577,11 @@ def _check_evidence(evidence: list[Evidence], required: list[str], source: str, 
             raise ProposalError(f'Evidence for {item.field} was not found in {label}: "{item.quote}". Quote it exactly.')
 
 
-def _store(conn, run_id, email_id, parent_id, kind, payload, evidence, versions) -> int:
+def _store(conn, run_id, email_id, parent_id, kind, payload, evidence, versions, exception_id=None) -> int:
     cursor = conn.execute(
-        """INSERT INTO proposals (run_id, email_id, parent_id, kind, payload, evidence, base_versions)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (run_id, email_id, parent_id, kind, payload.model_dump_json(),
+        """INSERT INTO proposals (run_id, email_id, parent_id, exception_id, kind, payload, evidence, base_versions)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (run_id, email_id, parent_id, exception_id, kind, payload.model_dump_json(),
          json.dumps([e.model_dump() for e in evidence]), json.dumps(versions)),
     )
     conn.commit()

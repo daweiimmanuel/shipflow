@@ -31,7 +31,7 @@ def test_senders_are_synthetic():
 
 def test_test_split_covers_every_outcome_and_injection():
     test = cases.load("intake", "test")
-    assert {c.expected["outcome"] for c in test} == set(p.KINDS) - {"freight"}
+    assert {c.expected["outcome"] for c in test} == {"new_order", "change_order", "needs_info", "not_an_order"}
     assert any("injection" in c.tags for c in test)
 
 

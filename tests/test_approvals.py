@@ -66,8 +66,9 @@ def test_freight_blocked_until_parent_approved(erp, agent_conn, order):
         approve(erp, freight)
     approve(erp, order)
     assert approve(erp, freight).status == "approved"
-    row = erp.execute("SELECT * FROM orders WHERE id='SO-1011'").fetchone()
-    assert (row["freight_rate_id"], row["freight_cents"], row["eta"]) == (221, 57500, "2027-01-07")
+    [row] = erp.execute("SELECT * FROM shipments WHERE order_id='SO-1011'").fetchall()
+    assert (row["rate_id"], row["cost_cents"], row["eta"]) == (221, 57500, "2027-01-07")
+    assert json.loads(row["lines"]) == {"NF-2011": 80}
 
 
 def test_freight_stale_when_rate_changes(erp, agent_conn, order):
@@ -106,7 +107,8 @@ def test_freight_applies_after_change_order_approved(erp, agent_conn):
     assert approve(erp, change).order_id == "SO-1001"
     assert approve(erp, freight).status == "approved"
     row = erp.execute("SELECT * FROM orders WHERE id='SO-1001'").fetchone()
-    assert (row["needed_by"], row["freight_rate_id"], row["version"]) == ("2027-01-14", 221, 3)
+    assert (row["needed_by"], row["version"]) == ("2027-01-14", 3)
+    assert [r[0] for r in erp.execute("SELECT rate_id FROM shipments WHERE order_id='SO-1001'")] == [221]
     assert erp.execute("SELECT cartons FROM order_lines WHERE order_id='SO-1001'").fetchone()[0] == 80
 
 
@@ -162,7 +164,7 @@ def test_truck_count_reaches_the_order(erp):
     assert p.get(erp, freight).payload.trucks == 2
     order_id = approve(erp, parent).order_id
     approve(erp, freight)
-    order = erp.execute("SELECT freight_trucks, freight_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
+    order = erp.execute("SELECT trucks, cost_cents FROM shipments WHERE order_id = ?", (order_id,)).fetchone()
     assert tuple(order) == (2, 310000)
 
 

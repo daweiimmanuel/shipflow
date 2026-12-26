@@ -74,6 +74,12 @@ def arrival(
     return eta
 
 
+def congestion_notes(conn, *, zone, carrier, mode, ship_date, transit_days, closed_weekdays) -> list[str]:
+    """Why a trip takes longer. Takes the same arguments as `arrival`."""
+    planned = add_business_days(ship_date, transit_days)
+    return [d["note"] for d in _disruptions(conn, "congestion", zone, carrier, mode, ship_date, planned)]
+
+
 def _notices(conn, zone: int, ship_date: date) -> list[str]:
     notices = []
     for d in conn.execute(

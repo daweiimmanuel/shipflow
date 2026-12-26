@@ -2,6 +2,7 @@ CREATE TABLE customers (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   email_domain TEXT NOT NULL UNIQUE,
+  contact_email TEXT NOT NULL,
   address TEXT NOT NULL,
   zone INTEGER NOT NULL,
   delivery_notes TEXT NOT NULL DEFAULT '',
@@ -64,11 +65,6 @@ CREATE TABLE orders (
   po_number TEXT NOT NULL,
   needed_by TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'confirmed',
-  freight_rate_id INTEGER REFERENCES freight_rates(id),
-  freight_cents INTEGER,
-  freight_trucks INTEGER,
-  liftgate INTEGER,
-  eta TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   UNIQUE (customer_id, po_number)
 );
@@ -79,6 +75,40 @@ CREATE TABLE order_lines (
   cartons INTEGER NOT NULL CHECK (cartons > 0),
   price_cents INTEGER NOT NULL,
   PRIMARY KEY (order_id, sku)
+);
+
+-- One row per delivery. A split order has two.
+CREATE TABLE shipments (
+  id INTEGER PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  seq INTEGER NOT NULL,
+  lines TEXT NOT NULL,                   -- {"SKU": cartons}
+  rate_id INTEGER NOT NULL REFERENCES freight_rates(id),
+  cost_cents INTEGER NOT NULL,
+  trucks INTEGER NOT NULL,
+  liftgate INTEGER NOT NULL,
+  closed_weekdays TEXT NOT NULL,
+  ship_date TEXT NOT NULL,
+  eta TEXT NOT NULL,
+  UNIQUE (order_id, seq)
+);
+
+-- What the mill reports when it cannot finish an order in one go.
+CREATE TABLE production_updates (
+  id INTEGER PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  reported_on TEXT NOT NULL,
+  ready TEXT NOT NULL,                   -- {"SKU": cartons}
+  rest_ready_on TEXT NOT NULL
+);
+
+-- Opened by exceptions.scan, never by an agent. Handled once a proposal for it is approved.
+CREATE TABLE exceptions (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('shortage', 'delay')),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  source TEXT NOT NULL UNIQUE,
+  details TEXT NOT NULL
 );
 
 CREATE TABLE emails (
@@ -108,6 +138,7 @@ CREATE TABLE proposals (
   run_id TEXT NOT NULL,
   email_id TEXT REFERENCES emails(id),
   parent_id INTEGER REFERENCES proposals(id),
+  exception_id INTEGER REFERENCES exceptions(id),
   kind TEXT NOT NULL,
   payload TEXT NOT NULL,
   evidence TEXT NOT NULL DEFAULT '[]',
@@ -134,6 +165,16 @@ CREATE TABLE decisions (
   applied_version INTEGER,
   stale TEXT NOT NULL DEFAULT '[]',
   decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Approved customer messages. Nothing in this project sends them.
+CREATE TABLE outbox (
+  id INTEGER PRIMARY KEY,
+  proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  recipient TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL
 );
 
 CREATE TABLE audit_log (

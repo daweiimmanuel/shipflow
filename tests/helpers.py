@@ -1,5 +1,6 @@
 """Builders shared by the tests."""
 
+import json
 from datetime import date
 
 from shipflow import proposals as p
@@ -50,7 +51,8 @@ def create_freight(conn, parent_id, rate_id=221, run_id="r1", **kwargs):
 
 
 def dump_erp(conn):
-    tables = ["customers", "products", "product_aliases", "freight_rates", "orders", "order_lines", "emails", "audit_log"]
+    tables = ["customers", "products", "product_aliases", "freight_rates", "orders", "order_lines", "shipments", "emails",
+              "outbox", "audit_log"]
     return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1, 2")] for t in tables}
 
 
@@ -70,5 +72,24 @@ def add_spot(conn, id, *, zone, mode="LTL", base, per_lb, transit, valid=("2027-
                                       rate_type, valid_from, valid_until)
            VALUES (?, 'Harrier Spot', ?, ?, 100, ?, ?, ?, ?, 'spot', ?, ?)""",
         (id, mode, zone, hi, base, per_lb, transit, *valid),
+    )
+    conn.commit()
+
+
+def add_production(conn, order_id="SO-1010", ready=None, reported_on="2027-01-04", rest_ready_on="2027-01-13"):
+    ready = {"NF-2011": 80} if ready is None else ready
+    conn.execute(
+        "INSERT INTO production_updates (order_id, reported_on, ready, rest_ready_on) VALUES (?, ?, ?, ?)",
+        (order_id, reported_on, json.dumps(ready), rest_ready_on),
+    )
+    conn.commit()
+
+
+def add_shipment(conn, order_id="SO-1001", rate_id=220, lines=None, ship_date="2027-01-05", eta="2027-01-07",
+                 closed=()):
+    conn.execute(
+        """INSERT INTO shipments (order_id, seq, lines, rate_id, cost_cents, trucks, liftgate, closed_weekdays,
+                                  ship_date, eta) VALUES (?, 1, ?, ?, 37500, 1, 0, ?, ?, ?)""",
+        (order_id, json.dumps(lines or {"NF-2011": 40}), rate_id, json.dumps(list(closed)), ship_date, eta),
     )
     conn.commit()
