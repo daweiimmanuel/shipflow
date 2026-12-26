@@ -93,11 +93,21 @@ def _stale_rows(conn, proposal: Proposal, parent: sqlite3.Row | None) -> list[st
         row = conn.execute(f"SELECT version FROM {table} WHERE {_KEYS[table]} = ?", (key,)).fetchone()
         if row is None or row["version"] != version:
             stale.append(name)
+    if proposal.kind == "freight" and not stale and _quote_moved(conn, proposal):
+        stale.append(f"freight_rates:{proposal.payload.rate_id}")
     if proposal.kind == "new_order":
         existing = proposals.find_order_by_po(conn, proposal.payload.customer_id, proposal.payload.po_number)
         if existing:
             stale.append(f"orders:{existing}")
     return stale
+
+
+def _quote_moved(conn, proposal: Proposal) -> bool:
+    """A new disruption changes no row this proposal read, so price the choice again."""
+    p = proposal.payload
+    quote = proposals.quote_for(conn, proposal.parent_id, p.needs_liftgate, p.excluded_carriers, p.closed_weekdays)
+    now = next((o for o in quote.options if o.rate_id == p.rate_id), None)
+    return now is None or (now.cost_cents, now.eta, now.trucks) != (p.cost_cents, p.eta, p.trucks)
 
 
 def _decide(conn, proposal, actor, status, reason, order_id=None, version=None, stale=()) -> None:

@@ -39,7 +39,23 @@ CREATE TABLE freight_rates (
   cents_per_lb INTEGER NOT NULL,
   transit_days INTEGER NOT NULL,
   liftgate_cents INTEGER,                -- NULL: liftgate not available
+  rate_type TEXT NOT NULL DEFAULT 'firm' CHECK (rate_type IN ('firm', 'spot')),
+  valid_from TEXT,                       -- spot only, compared with the ship date
+  valid_until TEXT,
   version INTEGER NOT NULL DEFAULT 1
+);
+
+-- capacity: matching firm rates cannot be booked. congestion: matching trips take longer.
+CREATE TABLE disruptions (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('capacity', 'congestion')),
+  zone INTEGER NOT NULL,
+  carrier TEXT,                          -- NULL: every carrier
+  mode TEXT,                             -- NULL: every mode
+  starts_on TEXT NOT NULL,
+  ends_on TEXT NOT NULL,
+  delay_days INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL
 );
 
 CREATE TABLE orders (

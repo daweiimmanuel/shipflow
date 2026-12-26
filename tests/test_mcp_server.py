@@ -3,7 +3,7 @@ import os
 import sys
 
 import pytest
-from helpers import add_email, create_order, dump_erp
+from helpers import add_disruption, add_email, add_spot, create_order, dump_erp
 from mcp import Client, StdioServerParameters
 
 from shipflow import proposals as p
@@ -125,6 +125,16 @@ async def test_propose_freight_recomputes_cost(client, erp):
     assert (option["cost_usd"], option["eta"]) == ("575.00", "2027-01-07")
     result = await call(client, "propose_freight", **FREIGHT, rate_id=221, reason="Cheapest on time", evidence=[])
     assert p.get(erp, result["proposal_id"]).payload.cost_cents == 57500
+
+
+async def test_quote_shows_spot_premium_and_notices(client, erp):
+    create_order(erp)
+    add_disruption(erp, "capacity", zone=2, mode="LTL", note="Peak season")
+    add_spot(erp, 900, zone=2, base=12000, per_lb=14, transit=2)
+    quote = await call(client, "quote_freight", **FREIGHT)
+    [option] = quote["options"]
+    assert (option["rate_type"], option["cost_usd"], option["firm_usd"]) == ("spot", "680.00", "520.00")
+    assert "Peak season" in quote["notices"][0]
 
 
 async def test_rate_outside_quote_rejected(client, erp):

@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from helpers import add_disruption
 
 from shipflow.freight import add_business_days, quote
 
@@ -12,10 +13,11 @@ def rates(erp):
     """Replace the tariff with one small, hand-checkable table."""
     erp.execute("DELETE FROM freight_rates")
 
-    def add(id, carrier="Alpha", zone=2, lo=0, hi=10000, base=5000, per_lb=10, transit=2, lift=7500, mode="LTL"):
+    def add(id, carrier="Alpha", zone=2, lo=0, hi=10000, base=5000, per_lb=10, transit=2, lift=7500, mode="LTL",
+            rate_type="firm", valid=(None, None)):
         erp.execute(
-            "INSERT INTO freight_rates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-            (id, carrier, mode, zone, lo, hi, base, per_lb, transit, lift),
+            "INSERT INTO freight_rates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+            (id, carrier, mode, zone, lo, hi, base, per_lb, transit, lift, rate_type, *valid),
         )
 
     return add
@@ -128,3 +130,69 @@ def test_note_says_when_requirements_removed_every_rate(erp, rates):
     q = ask(erp, liftgate=True)
     assert q.options == []
     assert "requirements" in q.note
+
+
+# Orders received Monday ship on Tuesday 5 January.
+
+
+@pytest.mark.parametrize("fields, left", [
+    ({}, [2]),
+    ({"carrier": "alpha"}, [2, 3]),
+    ({"mode": "FTL"}, [1, 2, 3]),
+    ({"zone": 3}, [1, 2, 3]),
+    ({"ends_on": "2027-01-05"}, [2]),
+    ({"ends_on": "2027-01-04"}, [1, 2, 3]),
+    ({"starts_on": "2027-01-06"}, [1, 2, 3]),
+])
+def test_capacity_removes_only_matching_firm_rates(erp, rates, fields, left):
+    rates(1, carrier="Alpha")
+    rates(2, carrier="Alpha", rate_type="spot", base=6000, valid=("2027-01-01", "2027-01-31"))
+    rates(3, carrier="Beta", base=7000)
+    add_disruption(erp, "capacity", **({"zone": 2} | fields))
+    assert [o.rate_id for o in ask(erp).options] == left
+
+
+@pytest.mark.parametrize("valid, found", [
+    (("2027-01-05", "2027-01-05"), 1), (("2027-01-06", "2027-01-31"), 0), (("2026-12-01", "2027-01-04"), 0),
+])
+def test_spot_rate_only_while_valid(erp, rates, valid, found):
+    rates(1, rate_type="spot", valid=valid)
+    assert len(ask(erp).options) == found
+
+
+def test_spot_shows_cheapest_firm_price_even_without_capacity(erp, rates):
+    rates(1, base=5000)
+    rates(2, base=4000, lift=None)  # cannot do the liftgate, so not a fair comparison
+    rates(3, base=1000, mode="FTL")
+    rates(4, base=9000, rate_type="spot", valid=("2027-01-01", "2027-01-31"))
+    add_disruption(erp, "capacity", zone=2, mode="LTL")
+    spot = next(o for o in ask(erp, liftgate=True).options if o.rate_type == "spot")
+    assert (spot.cost_cents, spot.firm_cents) == (56500, 52500)
+
+
+@pytest.mark.parametrize("fields, eta", [
+    ({}, 11),                             # Thursday 7 + 2 business days
+    ({"starts_on": "2027-01-07"}, 11),    # begins on the planned arrival day
+    ({"starts_on": "2027-01-08"}, 7),
+    ({"ends_on": "2027-01-04"}, 7),
+    ({"carrier": "Beta"}, 7),
+])
+def test_congestion_adds_business_days_when_the_trip_overlaps(erp, rates, fields, eta):
+    rates(1)
+    add_disruption(erp, "congestion", **({"zone": 2, "delay_days": 2} | fields))
+    assert ask(erp).options[0].eta == date(2027, 1, eta)
+
+
+def test_congestion_delay_then_closed_day(erp, rates):
+    rates(1)
+    add_disruption(erp, "congestion", zone=2, delay_days=1)  # Friday, closed
+    assert ask(erp, closed=["Fri"]).options[0].eta == date(2027, 1, 11)
+
+
+def test_notices_explain_disruptions(erp, rates):
+    rates(1)
+    add_disruption(erp, "capacity", zone=2, mode="FTL", note="Truck shortage")
+    add_disruption(erp, "congestion", zone=2, delay_days=2, note="Snow on the pass")
+    add_disruption(erp, "congestion", zone=3, delay_days=2, note="Elsewhere")
+    notices = " | ".join(ask(erp).notices)
+    assert "Truck shortage" in notices and "Snow on the pass" in notices and "Elsewhere" not in notices

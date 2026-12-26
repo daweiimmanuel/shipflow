@@ -169,6 +169,8 @@ def build_server(db_path: Path, run_id: str) -> MCPServer:
 
         closed_weekdays are days the site cannot receive, as Mon, Tue, Wed, Thu or Fri.
         Weight, number of trucks, total cost and arrival date are already worked out. Do not recalculate them.
+        Spot rates also show firm_usd, the cheapest firm price for the same mode, to compare with.
+        notices explain capacity shortages and congestion.
         """
         quote = proposals.quote_for(conn, proposal_id, needs_liftgate, excluded_carriers, closed_weekdays)
         options = [
@@ -178,13 +180,15 @@ def build_server(db_path: Path, run_id: str) -> MCPServer:
                 "mode": o.mode,
                 "cost_usd": f"{o.cost_cents / 100:.2f}",
                 "trucks": o.trucks,
+                "rate_type": o.rate_type,
                 "ship_date": o.ship_date.isoformat(),
                 "eta": o.eta.isoformat(),
                 "on_time": o.on_time,
             }
+            | ({"firm_usd": f"{o.firm_cents / 100:.2f}"} if o.firm_cents else {})
             for o in quote.options
         ]
-        return {"weight_lb": quote.weight_lb, "options": options, "note": quote.note}
+        return {"weight_lb": quote.weight_lb, "options": options, "note": quote.note, "notices": quote.notices}
 
     # --- proposing ------------------------------------------------------------
 

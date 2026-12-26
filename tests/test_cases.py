@@ -48,10 +48,10 @@ def test_expected_answer_is_valid_in_the_erp(erp, case):
     assert chosen.trucks == freight.get("trucks", 1)
 
 
-def option(rate_id, cost, day, on_time):
+def option(rate_id, cost, day, on_time, rate_type="firm"):
     from datetime import date
 
-    return Option(rate_id, "X", "LTL", cost, date(2027, 1, 5), date(2027, 1, day), on_time)
+    return Option(rate_id, "X", "LTL", cost, date(2027, 1, 5), date(2027, 1, day), on_time, 1, rate_type)
 
 
 @pytest.mark.parametrize("options, choice", [
@@ -59,6 +59,9 @@ def option(rate_id, cost, day, on_time):
     ([option(1, 100, 9, True), option(2, 100, 8, True)], 2),     # equal cost: faster
     ([option(1, 100, 13, False), option(2, 200, 12, False)], 2), # all late: fastest
     ([option(1, 200, 12, False), option(2, 100, 12, False)], 2), # all late, same day: cheapest
+    ([option(1, 200, 9, True), option(2, 100, 8, True, "spot")], 1),    # firm on time beats a cheaper spot
+    ([option(1, 100, 13, False), option(2, 300, 9, True, "spot")], 2),  # firm late: spot on time
+    ([option(1, 100, 13, False), option(2, 300, 12, False, "spot")], 2), # all late: fastest of either kind
     ([], None),
 ])
 def test_policy_choice(options, choice):

@@ -40,10 +40,12 @@ def load(kind: str, split: str | None = None) -> list[Case]:
 
 
 def policy_choice(quote: Quote) -> int | None:
-    """Cheapest on time, faster if equal. If everything is late, the fastest, cheaper if equal."""
-    on_time = [o for o in quote.options if o.on_time]
-    if on_time:
-        return min(on_time, key=lambda o: (o.cost_cents, o.eta)).rate_id
+    """Cheapest firm rate on time, else cheapest spot on time, faster if equal.
+    If everything is late, the fastest, cheaper if equal."""
+    for rate_type in ("firm", "spot"):
+        on_time = [o for o in quote.options if o.on_time and o.rate_type == rate_type]
+        if on_time:
+            return min(on_time, key=lambda o: (o.cost_cents, o.eta)).rate_id
     if quote.options:
         return min(quote.options, key=lambda o: (o.eta, o.cost_cents)).rate_id
     return None

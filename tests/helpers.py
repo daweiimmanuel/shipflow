@@ -52,3 +52,23 @@ def create_freight(conn, parent_id, rate_id=221, run_id="r1", **kwargs):
 def dump_erp(conn):
     tables = ["customers", "products", "product_aliases", "freight_rates", "orders", "order_lines", "emails", "audit_log"]
     return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1, 2")] for t in tables}
+
+
+def add_disruption(conn, kind, *, zone, carrier=None, mode=None, starts_on="2027-01-01", ends_on="2027-01-31",
+                   delay_days=0, note="Test"):
+    conn.execute(
+        """INSERT INTO disruptions (kind, zone, carrier, mode, starts_on, ends_on, delay_days, note)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (kind, zone, carrier, mode, starts_on, ends_on, delay_days, note),
+    )
+    conn.commit()
+
+
+def add_spot(conn, id, *, zone, mode="LTL", base, per_lb, transit, valid=("2027-01-01", "2027-01-31"), hi=44000):
+    conn.execute(
+        """INSERT INTO freight_rates (id, carrier, mode, zone, min_lb, max_lb, base_cents, cents_per_lb, transit_days,
+                                      rate_type, valid_from, valid_until)
+           VALUES (?, 'Harrier Spot', ?, ?, 100, ?, ?, ?, ?, 'spot', ?, ?)""",
+        (id, mode, zone, hi, base, per_lb, transit, *valid),
+    )
+    conn.commit()

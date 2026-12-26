@@ -2,7 +2,7 @@ import json
 from datetime import date
 
 import pytest
-from helpers import add_email, create_change, create_freight, create_order, dump_erp
+from helpers import add_disruption, add_email, create_change, create_freight, create_order, dump_erp
 
 from shipflow import proposals as p
 from shipflow.approvals import approve, reject
@@ -164,3 +164,13 @@ def test_truck_count_reaches_the_order(erp):
     approve(erp, freight)
     order = erp.execute("SELECT freight_trucks, freight_cents FROM orders WHERE id = ?", (order_id,)).fetchone()
     assert tuple(order) == (2, 310000)
+
+
+@pytest.mark.parametrize("kind, delay", [("capacity", 0), ("congestion", 3)])
+def test_disruption_after_the_proposal_makes_freight_stale(erp, kind, delay):
+    parent = create_order(erp)
+    freight = create_freight(erp, parent)
+    approve(erp, parent)
+    add_disruption(erp, kind, zone=2, delay_days=delay)
+    decision = approve(erp, freight)
+    assert (decision.status, decision.stale) == ("stale", ["freight_rates:221"])
