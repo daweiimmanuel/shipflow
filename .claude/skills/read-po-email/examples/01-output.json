@@ -1,0 +1,20 @@
+{
+  "tool": "propose_new_order",
+  "arguments": {
+    "email_id": "email-EX",
+    "customer_id": "C07",
+    "po_number": "SCC-4801",
+    "needed_by": "2027-02-11",
+    "lines": [
+      {"sku": "NF-2011", "cartons": 80},
+      {"sku": "NF-2811", "cartons": 3}
+    ],
+    "evidence": [
+      {"field": "po_number", "quote": "PO SCC-4801"},
+      {"field": "needed_by", "quote": "Thursday of next week"},
+      {"field": "line:NF-2011", "quote": "2 pallets of SC-100"},
+      {"field": "line:NF-2811", "quote": "24 reams of 28 lb white letter"}
+    ],
+    "warnings": ["NF-2811: the email says $60.00 per carton, the list price is $63.00."]
+  }
+}

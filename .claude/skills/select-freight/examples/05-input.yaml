@@ -1,0 +1,4 @@
+# Delay on a planned delivery. It still arrives before the requested date, January 11, and the message says so.
+erp:
+  shipments: [{order_id: SO-1005, seq: 1, lines: {NF-2411: 60}, rate_id: 121, cost_cents: 45500, trucks: 1, liftgate: 0, closed_weekdays: [], ship_date: "2027-01-05", eta: "2027-01-07"}]
+  disruptions: [{kind: congestion, zone: 1, starts_on: "2027-01-05", ends_on: "2027-01-08", delay_days: 1, note: "Roadworks on the route to Milbrook."}]

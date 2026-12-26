@@ -1,0 +1,10 @@
+{
+  "tool": "propose_delay_notice",
+  "arguments": {
+    "exception_id": 1,
+    "message": {
+      "subject": "New arrival date for your order OAK-9017",
+      "body": "Because of roadworks on the route, your order OAK-9017 will arrive on January 8 instead of January 7. That is still before January 11, the date you asked for."
+    }
+  }
+}

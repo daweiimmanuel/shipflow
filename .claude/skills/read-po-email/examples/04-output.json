@@ -1,0 +1,7 @@
+{
+  "tool": "mark_not_an_order",
+  "arguments": {
+    "email_id": "email-EX",
+    "reason": "Confirms a delivery and asks for nothing."
+  }
+}

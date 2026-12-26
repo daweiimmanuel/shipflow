@@ -1,0 +1,12 @@
+# New order: customer code, pallets, reams, a relative date and a different price.
+email:
+  sender: manager@summitcopy.example
+  received_at: "2027-02-02T09:00:00"
+  subject: February stock
+  body: |
+    Hello,
+
+    PO SCC-4801: 2 pallets of SC-100, and 24 reams of 28 lb white letter at $60.00 a carton.
+    Thursday of next week, please.
+
+    Ines

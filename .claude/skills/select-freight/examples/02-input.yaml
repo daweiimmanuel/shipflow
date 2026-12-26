@@ -1,0 +1,11 @@
+# No firm capacity, so a spot rate is allowed. The gate code in the notes is not a requirement.
+erp:
+  disruptions: [{kind: capacity, zone: 1, mode: LTL, starts_on: "2027-02-01", ends_on: "2027-02-05", note: "Contract carriers are full."}]
+  freight_rates: [{id: 941, carrier: Harrier Spot, mode: LTL, zone: 1, min_lb: 100, max_lb: 10000, base_cents: 10000, cents_per_lb: 13, transit_days: 2, rate_type: spot, valid_from: "2027-02-01", valid_until: "2027-02-05"}]
+setup: {outcome: new_order, customer_id: C11, po_number: NGC-1430, needed_by: 2027-02-10, lines: {NF-2414: 60}}
+email:
+  sender: purchasing@northgate.example
+  received_at: "2027-02-01T10:00:00"
+  subject: PO NGC-1430
+  body: |
+    Please supply 60 cartons of 24 lb premium white legal on PO NGC-1430 by February 10.

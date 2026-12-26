@@ -1,0 +1,12 @@
+{
+  "tool": "propose_order_change",
+  "arguments": {
+    "email_id": "email-EX",
+    "order_id": "SO-1007",
+    "lines": [{"sku": "NF-2811", "cartons": 30}],
+    "evidence": [
+      {"field": "order_id", "quote": "SCC-4410"},
+      {"field": "line:NF-2811", "quote": "add six more cartons of the 28 lb paper"}
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+# Nothing can arrive on time, so the fastest option wins, not the cheapest.
+setup: {outcome: new_order, customer_id: C08, po_number: TW-410, needed_by: 2027-02-10, lines: {NF-6511: 30}}
+email:
+  sender: office@tidewater.example
+  received_at: "2027-02-08T09:00:00"
+  subject: PO TW-410
+  body: |
+    Can you get 30 cartons of 65 lb white cardstock, letter, to us by Wednesday, February 10? PO TW-410.
+
+    Priya

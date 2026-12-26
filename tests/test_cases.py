@@ -1,3 +1,4 @@
+import hashlib
 from collections import Counter
 
 import pytest
@@ -98,3 +99,11 @@ def option(rate_id, cost, day, on_time, rate_type="firm"):
 ])
 def test_policy_choice(options, choice):
     assert cases.policy_choice(Quote(100, options)) == choice
+
+
+def test_reviewed_answers_are_frozen():
+    """A person checked these files on 26 December 2026. Changing one means reviewing and scoring again."""
+    frozen = dict(reversed(line.split("  ")) for line in (ROOT / "evals/cases/FROZEN.sha256").read_text().splitlines())
+    assert set(frozen) >= {f"evals/cases/{kind}/test.yaml" for kind in ("intake", "freight", "exceptions")}
+    changed = [f for f, digest in frozen.items() if hashlib.sha256((ROOT / f).read_bytes()).hexdigest() != digest]
+    assert changed == []

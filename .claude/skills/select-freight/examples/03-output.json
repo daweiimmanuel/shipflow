@@ -1,0 +1,12 @@
+{
+  "tool": "propose_freight",
+  "arguments": {
+    "proposal_id": 1,
+    "rate_id": 410,
+    "needs_liftgate": false,
+    "excluded_carriers": [],
+    "closed_weekdays": [],
+    "reason": "Late: nothing reaches zone 4 by February 10. Redline is the fastest and arrives on February 12.",
+    "evidence": []
+  }
+}

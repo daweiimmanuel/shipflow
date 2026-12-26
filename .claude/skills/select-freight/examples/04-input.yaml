@@ -1,0 +1,3 @@
+# Shortage. The complete order would be late, so what is ready goes first.
+erp:
+  production_updates: [{order_id: SO-1007, reported_on: "2027-01-11", ready: {NF-2811: 24}, rest_ready_on: "2027-01-15"}]

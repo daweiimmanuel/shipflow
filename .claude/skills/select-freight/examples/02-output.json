@@ -1,0 +1,12 @@
+{
+  "tool": "propose_freight",
+  "arguments": {
+    "proposal_id": 1,
+    "rate_id": 941,
+    "needs_liftgate": false,
+    "excluded_carriers": [],
+    "closed_weekdays": [],
+    "reason": "No firm LTL capacity to zone 1 this week. Spot is $692.80 against a firm price of $490.40, and arrives on time.",
+    "evidence": []
+  }
+}

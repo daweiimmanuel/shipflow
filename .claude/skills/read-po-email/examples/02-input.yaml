@@ -1,0 +1,9 @@
+# Change: the email gives a difference, the proposal needs the new total. The open order has 24 cartons.
+email:
+  sender: manager@summitcopy.example
+  received_at: "2027-01-05T09:00:00"
+  subject: SCC-4410
+  body: |
+    Hi, can you add six more cartons of the 28 lb paper to SCC-4410? Nothing else changes.
+
+    Ines

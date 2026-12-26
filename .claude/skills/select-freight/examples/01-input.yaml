@@ -1,0 +1,10 @@
+# The email says when nobody can receive. The cheapest rate then arrives a day late.
+setup: {outcome: new_order, customer_id: C01, po_number: "88701", needed_by: 2027-02-08, lines: {NF-2011: 80}}
+email:
+  sender: dana@brightpress.example
+  received_at: "2027-02-01T09:00:00"
+  subject: PO 88701
+  body: |
+    PO 88701, 80 cartons of 20 lb white letter by February 8. Nobody is in on Mondays this month.
+
+    Dana

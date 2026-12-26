@@ -32,6 +32,12 @@ class Case:
     why: str
 
 
+def from_raw(raw: dict, kind: str, split: str) -> Case:
+    email = {"id": f"email-{raw['id']}"} | raw["email"] if "email" in raw else None
+    return Case(raw["id"], kind, split, raw["tags"], email, raw.get("erp", {}), raw.get("setup"), raw["expected"],
+                raw["why"])
+
+
 def load(kind: str, split: str | None = None) -> list[Case]:
     found = []
     for name in SPLITS[kind]:
@@ -39,11 +45,7 @@ def load(kind: str, split: str | None = None) -> list[Case]:
             continue
         path = CASES / kind / f"{name}.yaml" if name else CASES / f"{kind}.yaml"
         for raw in yaml.safe_load(path.read_text()):
-            email = {"id": f"email-{raw['id']}"} | raw["email"] if "email" in raw else None
-            found.append(
-                Case(raw["id"], kind, name or "test", raw["tags"], email, raw.get("erp", {}), raw.get("setup"),
-                     raw["expected"], raw["why"])
-            )
+            found.append(from_raw(raw, kind, name or "test"))
     return found
 
 

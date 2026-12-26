@@ -1,0 +1,8 @@
+{
+  "tool": "flag_needs_info",
+  "arguments": {
+    "email_id": "email-EX",
+    "reason": "The quantity is only given as \"a few boxes\".",
+    "question": "Thank you for PO NGC-1420. How many cartons of 20 lb white A4 would you like? Each carton holds 10 reams."
+  }
+}

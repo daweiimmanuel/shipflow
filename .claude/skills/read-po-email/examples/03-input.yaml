@@ -1,0 +1,7 @@
+# Not safe to complete: "a few boxes" is not a quantity.
+email:
+  sender: purchasing@northgate.example
+  received_at: "2027-02-03T09:00:00"
+  subject: PO NGC-1420
+  body: |
+    Please send a few boxes of 20 lb white A4 on PO NGC-1420, by February 12.

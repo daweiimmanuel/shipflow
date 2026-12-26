@@ -1,0 +1,9 @@
+# Mentions a PO and a product, but orders nothing.
+email:
+  sender: jobs@harborprint.example
+  received_at: "2027-02-04T09:00:00"
+  subject: HP-556 arrived
+  body: |
+    HP-556 came in this morning. One gloss carton had a crushed corner but the sheets are fine, so no action needed.
+
+    Marcus

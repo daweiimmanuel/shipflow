@@ -1,0 +1,12 @@
+{
+  "tool": "propose_freight",
+  "arguments": {
+    "proposal_id": 1,
+    "rate_id": 221,
+    "needs_liftgate": false,
+    "excluded_carriers": [],
+    "closed_weekdays": ["Mon"],
+    "reason": "Cheapest firm rate on time. Ironwood is cheaper but would arrive on Tuesday, February 9, because the site is closed on Mondays.",
+    "evidence": [{"field": "closed_weekdays", "quote": "Nobody is in on Mondays this month"}]
+  }
+}

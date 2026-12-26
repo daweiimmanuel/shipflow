@@ -1,0 +1,18 @@
+{
+  "tool": "propose_fulfilment",
+  "arguments": {
+    "exception_id": 1,
+    "plan": "split",
+    "rate_ids": [320, 303],
+    "needs_liftgate": false,
+    "excluded_carriers": [],
+    "closed_weekdays": [],
+    "complete_only": false,
+    "reason": "The complete order cannot arrive by January 18. The first delivery takes the cheapest firm rate on time. The rest is late, so it takes the fastest.",
+    "evidence": [],
+    "message": {
+      "subject": "Your order SCC-4410",
+      "body": "Production of part of your order SCC-4410 is taking longer than planned. 24 cartons of 28 lb paper will arrive on January 15, before the date you asked for. The 10 cartons of cardstock will follow on January 19, one day after it. If you would rather receive everything together, please let us know."
+    }
+  }
+}
